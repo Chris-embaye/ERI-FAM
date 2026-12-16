@@ -22,11 +22,11 @@ const h = (tag, props = {}, ...kids) => {
   return n;
 };
 const years = (a, b) => (a || b) ? `${a || '?'}–${b || 'now'}` : '';
-const when = ts => new Date(ts).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+const when = ts => fmtDate(ts, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 const ago = ts => {
   const s = (Date.now() - ts) / 1000;
-  if (s < 60) return 'just now'; if (s < 3600) return Math.floor(s / 60) + 'm'; if (s < 86400) return Math.floor(s / 3600) + 'h';
-  if (s < 7 * 86400) return Math.floor(s / 86400) + 'd'; return new Date(ts).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' });
+  if (s < 60) return t('just_now'); if (s < 3600) return Math.floor(s / 60) + t('u_m'); if (s < 86400) return Math.floor(s / 3600) + t('u_h');
+  if (s < 7 * 86400) return Math.floor(s / 86400) + t('u_d'); return fmtDate(ts, { month: 'short', day: 'numeric', year: 'numeric' });
 };
 const act = async (fn, errBox) => { try { return await fn(); } catch (e) { if (errBox) errBox.textContent = e.message; else alert(e.message); } };
 function avatar(u, size = 40) {
@@ -207,7 +207,8 @@ function draw() {
     g.appendChild(el('rect', { width: NW, height: NH }));
     g.appendChild(el('text', { x: NW / 2, y: 22 }, shortName(p.name)));
     const yrs = [p.birthYear || '', p.deathYear ? '– ' + p.deathYear : ''].join(' ').trim();
-    g.appendChild(el('text', { class: 'sub', x: NW / 2, y: 40 }, (p.id === me.personId ? 'You' + (yrs ? ' · ' : '') : '') + yrs));
+    // the years are wrapped in a bidi isolate so "1925 – 2001" keeps its order inside right-to-left text
+    g.appendChild(el('text', { class: 'sub', x: NW / 2, y: 40 }, (p.id === me.personId ? t('you') + (yrs ? ' · ' : '') : '') + (yrs ? '\u2066' + yrs + '\u2069' : '')));
     g.addEventListener('click', ev => { ev.stopPropagation(); select(p.id); });
     nodes.appendChild(g);
   }
@@ -297,7 +298,7 @@ function renderPanel() {
   if (!p) return;
   if (panelFor !== p.id) { $('panel').scrollTop = 0; panelFor = p.id; }
   $('p-title').textContent = p.name;
-  $('p-meta').textContent = [p.birthYear && 'b. ' + p.birthYear, p.deathYear && 'd. ' + p.deathYear, p.birthPlace].filter(Boolean).join(' · ');
+  $('p-meta').textContent = [p.birthYear && t('born_l') + ' ' + p.birthYear, p.deathYear && t('died_l') + ' ' + p.deathYear, p.birthPlace].filter(Boolean).join(' · ');
   const badge = $('p-badge'); badge.replaceChildren();
   badge.append(h('span', { class: 'badge' + (p.claimed ? ' on' : '') }, p.id === me.personId ? 'This is you' : p.claimed ? 'Has an account' : 'No account yet'));
 
@@ -380,7 +381,7 @@ const inviteMessage = (p, link) => `Hi${p ? ' ' + p.name.split(' ')[0] : ''}! I 
 window.addEventListener('resize', () => { if (!$('view-tree').classList.contains('hidden')) fit(); });
 // language picker on the sign-in screen
 document.querySelectorAll('.lang-select').forEach(s => s.addEventListener('change', e => setLang(e.target.value)));
-window.onLangChange = () => { if (!me) renderAuthMode(); else if (window.refreshAll) refreshAll(); };
+window.onLangChange = () => { if (!me) renderAuthMode(); else { if (people.length) { draw(); renderPanel(); } if (window.refreshAll) refreshAll(); } };
 applyI18n();
 boot();
 

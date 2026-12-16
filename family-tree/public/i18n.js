@@ -1,6 +1,7 @@
 'use strict';
 // Languages: English, Tigrinya (ትግርኛ), Arabic (العربية, right-to-left).
-// NOTE: Tigrinya and Arabic cover the main screens; anything missing falls back to English.
+// Short labels live here; everything else is translated by translate.js using the phrase book in phrases.js.
+// Anything missing falls back to English.
 // These are first drafts — please have native speakers review them.
 const I18N = {
   en: {
@@ -20,6 +21,7 @@ const I18N = {
     verify_banner: 'Please verify your email to find people and send requests.', resend: 'Resend email',
     your_family: 'Your family', more: 'Show more', posts: 'Posts', about: 'About', privacy: 'Privacy',
     relation_you: 'Relationship to you', skip: 'Skip', next: 'Next', finish: 'Finish',
+    just_now: 'just now', u_m: 'm', u_h: 'h', u_d: 'd', you: 'You', born_l: 'b.', died_l: 'd.',
   },
   ti: {
     nav_home: 'ቤት', nav_tree: 'ጉንዶ ስድራቤት', nav_find: 'ሰባት ድለ', nav_messages: 'መልእኽትታት', nav_alerts: 'ሓበሬታታት',
@@ -38,6 +40,7 @@ const I18N = {
     verify_banner: 'ሰባት ንምድላይን ሕቶታት ንምልኣኽን ኢሜይልካ ኣረጋግጽ።', resend: 'ኢሜይል ዳግም ሰደድ',
     your_family: 'ስድራቤትካ', more: 'ብዙሕ ርአ', posts: 'ጽሑፋት', about: 'ብዛዕባ', privacy: 'ብሕትውና',
     relation_you: 'ምስ ኣንተ ዘለዎ ዝምድና', skip: 'ዝለል', next: 'ቀጻሊ', finish: 'ወድእ',
+    just_now: 'ሕጂ', u_m: 'ደ', u_h: 'ሰ', u_d: 'መ', you: 'ንስኻ', born_l: 'ተወሊዱ', died_l: 'ሞይቱ',
   },
   ar: {
     nav_home: 'الرئيسية', nav_tree: 'شجرة العائلة', nav_find: 'البحث عن أشخاص', nav_messages: 'الرسائل', nav_alerts: 'الإشعارات',
@@ -56,6 +59,7 @@ const I18N = {
     verify_banner: 'يرجى تأكيد بريدك الإلكتروني للبحث عن الأشخاص وإرسال الطلبات.', resend: 'إعادة إرسال البريد',
     your_family: 'عائلتك', more: 'عرض المزيد', posts: 'المنشورات', about: 'نبذة', privacy: 'الخصوصية',
     relation_you: 'صلة القرابة بك', skip: 'تخطي', next: 'التالي', finish: 'إنهاء',
+    just_now: 'الآن', u_m: ' د', u_h: ' س', u_d: ' ي', you: 'أنت', born_l: 'وُلد', died_l: 'تُوفي',
   },
 };
 let LANG = localStorage.getItem('lang') || ((navigator.language || 'en').slice(0, 2));
@@ -72,5 +76,15 @@ function applyI18n() {
 function setLang(l) {
   if (!I18N[l]) return;
   LANG = l; localStorage.setItem('lang', l); applyI18n();
+  if (window.trOnLangChange) trOnLangChange();
   if (window.onLangChange) onLangChange();
+}
+
+// Dates: Arabic uses the browser's formatter; browsers can't format Tigrinya dates, so we build them from month names.
+const TI_MONTHS = ['ጥሪ', 'ለካቲት', 'መጋቢት', 'ሚያዝያ', 'ግንቦት', 'ሰነ', 'ሓምለ', 'ነሓሰ', 'መስከረም', 'ጥቅምቲ', 'ሕዳር', 'ታሕሳስ'];
+function fmtDate(ts, o) {
+  const d = new Date(ts);
+  if (LANG !== 'ti') return d.toLocaleString(LANG === 'ar' ? 'ar' : [], o);
+  const p = n => String(n).padStart(2, '0');
+  return [o.month ? TI_MONTHS[d.getMonth()] : '', o.day ? d.getDate() + (o.year ? ',' : '') : '', o.year ? d.getFullYear() : '', o.hour ? `${p(d.getHours())}:${p(d.getMinutes())}` : ''].filter(Boolean).join(' ');
 }

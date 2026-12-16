@@ -446,7 +446,7 @@ async function loadEvents() {
 }
 function eventDateBox(date) {
   const d = new Date(date + 'T00:00');
-  return h('div', { class: 'ev-date' }, h('small', {}, d.toLocaleString([], { month: 'short' })), h('div', { style: 'font-size:1.4rem' }, String(d.getDate())));
+  return h('div', { class: 'ev-date' }, h('small', {}, fmtDate(d, { month: 'short' })), h('div', { style: 'font-size:1.4rem' }, String(d.getDate())));
 }
 function renderEvent(e) {
   const card = h('div', { class: 'card ev' + (e.past ? ' past' : '') });

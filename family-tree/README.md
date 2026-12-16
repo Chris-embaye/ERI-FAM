@@ -74,12 +74,19 @@ Put it behind HTTPS (Caddy, nginx, Cloud Run, Fly.io…) and set `NODE_ENV=produ
 - **Email:** with `SMTP_URL` set, verification and reset emails are sent for real (header-injection safe, UTF-8, TLS enforced for logins). Without it they are printed to the console and `outbox.log` for testing.
 - **Push notifications:** *Settings → Turn on alerts* subscribes the device with standard Web Push (VAPID keys are generated on first use and stored with your data, so subscriptions survive restarts). People with the app open get the instant live update; everyone else gets a push on their phone/desktop. Only the real push services (Google, Mozilla, Apple, Microsoft) are accepted as endpoints, and dead subscriptions are removed automatically. iPhone requires installing the site to the Home Screen first. Needs HTTPS.
 
+## Languages (English, Tigrinya, Arabic)
+- Short labels live in `public/i18n.js`. Everything else is translated by `public/translate.js` from the phrase book in `public/phrases.js`: exact phrases, templates with names/numbers (`{0}`), kinship labels ("Your uncle", "2nd cousin, 1× removed"), pop-up dialogs, server error messages and notifications. Switching language is instant and switching back restores the English.
+- **Adding or changing a phrase:** add a row `['English text', 'العربية', 'ትግርኛ']` to `PHRASES` (or a template to `PATTERNS`). `npm test` fails if a server error/notification message has no translation, if a row is missing a language, or if the placeholders don't match — so new server messages can't ship untranslated.
+- People's own words (posts, comments, chat messages, names, bios) are never translated. Emails are still sent in English.
+- Arabic is right-to-left; the Tigrinya font (Noto Sans Ethiopic, SIL Open Font License, in `public/fonts/`) is bundled so it displays on devices that have no Ethiopic font. Tigrinya dates use the Ge'ez month names.
+- All Tigrinya and Arabic wording is a first draft written without a native-speaker review — please have one review `phrases.js`, especially the kinship terms (Arabic distinguishes paternal/maternal uncles and aunts, which the tree doesn't record, so it shows "عم/خال").
+
 ## Tests
 `npm test` runs everything. The Postgres test is skipped unless `TEST_DATABASE_URL` is set (it **drops** the `eri_state`/`eri_files` tables there, so point it at a scratch database): `TEST_DATABASE_URL=postgres://user:pw@localhost:5432/scratch npm run test:pg`.
 
 ## Known limits (honest list)
 - The email, push and Postgres code is tested against local mock servers and a local Postgres, not against a real mail provider, real Google/Apple push services or a hosted database — do one real end-to-end check after deploying.
 - The Terms and Privacy pages are templates with `[bracketed]` gaps: fill them in and have them reviewed by a lawyer before launch.
-- Tigrinya and Arabic cover the main screens only (the rest falls back to English) and are first drafts that need native-speaker review.
+- Tigrinya and Arabic now cover every screen and message but are first drafts that need native-speaker review (see *Languages*). Emails are English only.
 - No mobile-store app (the site is responsive and installable from the browser; it can be wrapped later).
 - Rate limiting is per-process and in-memory.

@@ -1,8 +1,8 @@
 'use strict';
 // Eri-Fam service worker: makes the app installable, keeps the app shell available offline,
 // and shows local notifications. It never caches /api (private data).
-const CACHE = 'erifam-shell-v1';
-const SHELL = ['/', '/style.css', '/i18n.js', '/app.js', '/extras.js', '/feed.js', '/manifest.webmanifest', '/icons/icon-192.png'];
+const CACHE = 'erifam-shell-v1b';
+const SHELL = ['/', '/style.css', '/i18n.js', '/phrases.js', '/translate.js', '/app.js', '/extras.js', '/feed.js', '/manifest.webmanifest', '/icons/icon-192.png'];
 
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {
