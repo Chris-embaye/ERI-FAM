@@ -299,7 +299,7 @@ async function loadThread(quiet) {
   if (id !== activeChat) return;
   const box = $('chat-msgs');
   const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
-  box.replaceChildren(...msgs.map(m => h('div', { class: 'msg' + (m.mine ? ' mine' : ''), title: when(m.ts) }, m.text)));
+  box.replaceChildren(...msgs.map(m => h('div', { class: 'msg' + (m.mine ? ' mine' : ''), title: when(m.ts), dir: 'auto' }, m.text)));
   if (atBottom || !quiet) box.scrollTop = box.scrollHeight;
 }
 async function sendChat(e) {

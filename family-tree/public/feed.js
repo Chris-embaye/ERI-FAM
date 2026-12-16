@@ -91,7 +91,7 @@ function renderPost(p) {
   };
   const cmtCount = h('span', {});
   const paintComments = () => cmtBox.replaceChildren(...p.comments.map(c => h('div', { class: 'cmt' }, avatar(c.author, 32),
-    h('div', {}, h('div', { class: 'cmt-bubble' }, h('b', { onclick: () => openProfile(c.author.id) }, c.author.name), c.text),
+    h('div', {}, h('div', { class: 'cmt-bubble', dir: 'auto' }, h('b', { onclick: () => openProfile(c.author.id) }, c.author.name), c.text),
       h('small', {}, ago(c.ts), (c.mine || p.mine) && h('button', { onclick: async () => { await act(() => api('DELETE', `/api/posts/${p.id}/comments/${c.id}`)); p.comments = p.comments.filter(x => x.id !== c.id); p.commentCount--; paintComments(); paint(); } }, t('delete')))))));
   const input = h('input', { placeholder: t('comment_ph'), maxlength: 1000 });
   const form = h('form', { class: 'cmt-form', onsubmit: async e => {
@@ -105,7 +105,7 @@ function renderPost(p) {
     h('div', { class: 'post-head' }, h('span', { style: 'cursor:pointer', onclick: () => openProfile(p.author.id) }, avatar(p.author, 40)),
       h('div', { class: 'grow' }, h('b', { onclick: () => openProfile(p.author.id) }, p.author.name), h('small', { style: 'display:block' }, `${ago(p.ts)} · ${p.audience === 'friends' ? '👥' : '👪'}`)),
       p.mine && h('button', { class: 'ghost-btn', onclick: async () => { if (confirm('Delete this post?')) { await act(() => api('DELETE', '/api/posts/' + p.id)); root.remove(); } } }, '✕')),
-    p.text && h('div', { class: 'post-text' }, p.text),
+    p.text && h('div', { class: 'post-text', dir: 'auto' }, p.text),
     p.photo ? h('img', { class: 'post-photo', src: p.photo, alt: 'Post photo', loading: 'lazy' }) : '',
     h('div', { class: 'post-stats' }, stats, cmtCount),
     h('div', { class: 'post-actions' }, likeBtn, h('button', { onclick: () => input.focus() }, '💬 ' + t('comment'))),
