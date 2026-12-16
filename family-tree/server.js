@@ -1,0 +1,297 @@
+// Eri-Fam Family Tree — Phase 1 MVP server (zero dependencies, Node 18+)
+// Run: node server.js   →  http://localhost:3000
+'use strict';
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+
+const PORT = process.env.PORT || 3000;
+const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
+const DB_FILE = path.join(DATA_DIR, 'db.json');
+const PUBLIC = path.join(__dirname, 'public');
+
+// ---------- tiny JSON "database" ----------
+fs.mkdirSync(DATA_DIR, { recursive: true });
+let db = { users: [], trees: [], people: [], sessions: {}, invites: {} };
+if (fs.existsSync(DB_FILE)) db = Object.assign(db, JSON.parse(fs.readFileSync(DB_FILE, 'utf8')));
+let saveTimer = null;
+function save() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    const tmp = DB_FILE + '.tmp';
+    fs.writeFileSync(tmp, JSON.stringify(db));
+    fs.renameSync(tmp, DB_FILE);
+  }, 50);
+}
+const uid = () => crypto.randomBytes(8).toString('hex');
+
+// ---------- auth helpers ----------
+function hashPw(pw, salt = crypto.randomBytes(16).toString('hex')) {
+  return salt + ':' + crypto.scryptSync(pw, salt, 32).toString('hex');
+}
+function checkPw(pw, stored) {
+  const [salt, hash] = stored.split(':');
+  const h = crypto.scryptSync(pw, salt, 32).toString('hex');
+  return crypto.timingSafeEqual(Buffer.from(h), Buffer.from(hash));
+}
+function parseCookies(req) {
+  const out = {};
+  (req.headers.cookie || '').split(';').forEach(c => {
+    const i = c.indexOf('=');
+    if (i > 0) out[c.slice(0, i).trim()] = decodeURIComponent(c.slice(i + 1).trim());
+  });
+  return out;
+}
+function currentUser(req) {
+  const t = parseCookies(req).sid;
+  const s = t && db.sessions[t];
+  if (!s || s.exp < Date.now()) return null;
+  return db.users.find(u => u.id === s.userId) || null;
+}
+function startSession(res, userId) {
+  const sid = crypto.randomBytes(24).toString('hex');
+  db.sessions[sid] = { userId, exp: Date.now() + 30 * 864e5 };
+  res.setHeader('Set-Cookie', `sid=${sid}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${30 * 86400}`);
+  save();
+}
+
+// ---------- helpers ----------
+function send(res, code, obj) {
+  res.writeHead(code, { 'Content-Type': 'application/json' });
+  res.end(JSON.stringify(obj));
+}
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    let b = '';
+    req.on('data', d => { b += d; if (b.length > 1e6) { reject(new Error('too large')); req.destroy(); } });
+    req.on('end', () => { try { resolve(b ? JSON.parse(b) : {}); } catch (e) { reject(e); } });
+  });
+}
+const clean = (s, n = 120) => String(s == null ? '' : s).trim().slice(0, n);
+const yearOrNull = v => {
+  const n = parseInt(v, 10);
+  return Number.isFinite(n) && n > 0 && n < 3000 ? n : null;
+};
+const publicPerson = p => ({
+  id: p.id, name: p.name, gender: p.gender, birthYear: p.birthYear, deathYear: p.deathYear,
+  birthPlace: p.birthPlace, notes: p.notes, fatherId: p.fatherId, motherId: p.motherId,
+  spouseId: p.spouseId, claimed: !!p.claimedBy,
+});
+function treePeople(treeId) { return db.people.filter(p => p.treeId === treeId); }
+function findPerson(user, id) { return db.people.find(p => p.id === id && p.treeId === user.treeId); }
+
+// Would making `parentId` a parent of `childId` create a cycle?
+function isAncestor(treeId, maybeAncestorId, personId) {
+  const seen = new Set();
+  const stack = [personId];
+  while (stack.length) {
+    const id = stack.pop();
+    if (id === maybeAncestorId) return true;
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const p = db.people.find(x => x.id === id && x.treeId === treeId);
+    if (p) { if (p.fatherId) stack.push(p.fatherId); if (p.motherId) stack.push(p.motherId); }
+  }
+  return false;
+}
+
+// ---------- API ----------
+const routes = [];
+const route = (method, pattern, handler, auth = true) =>
+  routes.push({ method, re: new RegExp('^' + pattern.replace(/:(\w+)/g, '(?<$1>[^/]+)') + '$'), handler, auth });
+
+route('POST', '/api/signup', async (req, res, { body }) => {
+  const email = clean(body.email).toLowerCase();
+  const name = clean(body.name);
+  const password = String(body.password || '');
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return send(res, 400, { error: 'Enter a valid email.' });
+  if (!name) return send(res, 400, { error: 'Enter your name.' });
+  if (password.length < 8) return send(res, 400, { error: 'Password must be at least 8 characters.' });
+  if (db.users.some(u => u.email === email)) return send(res, 409, { error: 'That email is already registered.' });
+
+  let treeId, personId;
+  const invite = body.invite && db.invites[body.invite];
+  if (invite) {
+    // joining an existing family tree and claiming the invited person
+    const person = db.people.find(p => p.id === invite.personId);
+    if (!person || person.claimedBy) return send(res, 400, { error: 'This invite is no longer valid.' });
+    treeId = person.treeId; personId = person.id;
+  } else {
+    treeId = uid(); personId = uid();
+    db.trees.push({ id: treeId });
+    db.people.push({ id: personId, treeId, name, gender: clean(body.gender, 10), birthYear: yearOrNull(body.birthYear),
+      deathYear: null, birthPlace: '', notes: '', fatherId: null, motherId: null, spouseId: null, claimedBy: null });
+  }
+  const user = { id: uid(), email, name, pass: hashPw(password), treeId, personId };
+  db.users.push(user);
+  const person = db.people.find(p => p.id === personId);
+  person.claimedBy = user.id;
+  if (invite) delete db.invites[body.invite];
+  startSession(res, user.id);
+  save();
+  send(res, 200, { ok: true });
+}, false);
+
+route('POST', '/api/login', async (req, res, { body }) => {
+  const user = db.users.find(u => u.email === clean(body.email).toLowerCase());
+  if (!user || !checkPw(String(body.password || ''), user.pass)) return send(res, 401, { error: 'Wrong email or password.' });
+  startSession(res, user.id);
+  send(res, 200, { ok: true });
+}, false);
+
+route('POST', '/api/logout', async (req, res) => {
+  const t = parseCookies(req).sid;
+  if (t) { delete db.sessions[t]; save(); }
+  res.setHeader('Set-Cookie', 'sid=; Path=/; Max-Age=0');
+  send(res, 200, { ok: true });
+}, false);
+
+route('GET', '/api/me', async (req, res, { user }) => {
+  send(res, 200, { id: user.id, name: user.name, email: user.email, personId: user.personId });
+});
+
+route('GET', '/api/invite-info/:token', async (req, res, { params }) => {
+  const inv = db.invites[params.token];
+  const person = inv && db.people.find(p => p.id === inv.personId);
+  if (!person || person.claimedBy) return send(res, 404, { error: 'This invite is no longer valid.' });
+  const inviter = db.users.find(u => u.id === inv.createdBy);
+  send(res, 200, { personName: person.name, inviterName: inviter ? inviter.name : 'A relative' });
+}, false);
+
+route('GET', '/api/people', async (req, res, { user }) => {
+  send(res, 200, treePeople(user.treeId).map(publicPerson));
+});
+
+// Create a person, optionally linked to an existing person with a relation.
+route('POST', '/api/people', async (req, res, { user, body }) => {
+  const name = clean(body.name);
+  if (!name) return send(res, 400, { error: 'Name is required.' });
+  const p = { id: uid(), treeId: user.treeId, name, gender: clean(body.gender, 10),
+    birthYear: yearOrNull(body.birthYear), deathYear: yearOrNull(body.deathYear),
+    birthPlace: clean(body.birthPlace), notes: clean(body.notes, 1000),
+    fatherId: null, motherId: null, spouseId: null, claimedBy: null };
+
+  if (body.relation) {
+    const anchor = findPerson(user, body.anchorId);
+    if (!anchor) return send(res, 400, { error: 'Related person not found.' });
+    switch (body.relation) {
+      case 'parent': {
+        const slot = p.gender === 'female' ? 'motherId' : 'fatherId';
+        if (anchor[slot]) return send(res, 400, { error: `${anchor.name} already has a ${slot === 'motherId' ? 'mother' : 'father'}.` });
+        if (!p.gender) p.gender = slot === 'motherId' ? 'female' : 'male';
+        db.people.push(p); anchor[slot] = p.id;
+        // if anchor already has the other parent, make them spouses
+        const other = db.people.find(x => x.id === (slot === 'motherId' ? anchor.fatherId : anchor.motherId));
+        if (other && !other.spouseId && !p.spouseId) { other.spouseId = p.id; p.spouseId = other.id; }
+        break;
+      }
+      case 'child': {
+        if (anchor.gender === 'female') p.motherId = anchor.id; else p.fatherId = anchor.id;
+        if (anchor.spouseId) {
+          if (anchor.gender === 'female') p.fatherId = anchor.spouseId; else p.motherId = anchor.spouseId;
+        }
+        db.people.push(p);
+        break;
+      }
+      case 'spouse': {
+        if (anchor.spouseId) return send(res, 400, { error: `${anchor.name} already has a spouse in the tree.` });
+        db.people.push(p); p.spouseId = anchor.id; anchor.spouseId = p.id;
+        break;
+      }
+      case 'sibling': {
+        if (!anchor.fatherId && !anchor.motherId) {
+          // create a placeholder-free link: siblings need a parent; ask user to add one first
+          return send(res, 400, { error: `Add a parent for ${anchor.name} first, then add siblings.` });
+        }
+        p.fatherId = anchor.fatherId; p.motherId = anchor.motherId;
+        db.people.push(p);
+        break;
+      }
+      default: return send(res, 400, { error: 'Unknown relation.' });
+    }
+  } else {
+    db.people.push(p);
+  }
+  save();
+  send(res, 200, publicPerson(p));
+});
+
+route('PUT', '/api/people/:id', async (req, res, { user, body, params }) => {
+  const p = findPerson(user, params.id);
+  if (!p) return send(res, 404, { error: 'Not found.' });
+  if ('name' in body) { const n = clean(body.name); if (!n) return send(res, 400, { error: 'Name is required.' }); p.name = n; }
+  if ('gender' in body) p.gender = clean(body.gender, 10);
+  if ('birthYear' in body) p.birthYear = yearOrNull(body.birthYear);
+  if ('deathYear' in body) p.deathYear = yearOrNull(body.deathYear);
+  if ('birthPlace' in body) p.birthPlace = clean(body.birthPlace);
+  if ('notes' in body) p.notes = clean(body.notes, 1000);
+  save();
+  send(res, 200, publicPerson(p));
+});
+
+route('DELETE', '/api/people/:id', async (req, res, { user, params }) => {
+  const p = findPerson(user, params.id);
+  if (!p) return send(res, 404, { error: 'Not found.' });
+  if (p.claimedBy) return send(res, 400, { error: 'This person has an account and cannot be deleted.' });
+  db.people = db.people.filter(x => x.id !== p.id);
+  db.people.forEach(x => {
+    if (x.fatherId === p.id) x.fatherId = null;
+    if (x.motherId === p.id) x.motherId = null;
+    if (x.spouseId === p.id) x.spouseId = null;
+  });
+  Object.keys(db.invites).forEach(k => { if (db.invites[k].personId === p.id) delete db.invites[k]; });
+  save();
+  send(res, 200, { ok: true });
+});
+
+route('POST', '/api/people/:id/invite', async (req, res, { user, params }) => {
+  const p = findPerson(user, params.id);
+  if (!p) return send(res, 404, { error: 'Not found.' });
+  if (p.claimedBy) return send(res, 400, { error: `${p.name} already has an account.` });
+  let token = Object.keys(db.invites).find(k => db.invites[k].personId === p.id);
+  if (!token) {
+    token = crypto.randomBytes(12).toString('hex');
+    db.invites[token] = { personId: p.id, createdBy: user.id };
+    save();
+  }
+  send(res, 200, { token });
+});
+
+// ---------- static files ----------
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon' };
+function serveStatic(req, res, pathname) {
+  let rel = pathname === '/' ? '/index.html' : pathname;
+  const file = path.normalize(path.join(PUBLIC, rel));
+  if (!file.startsWith(PUBLIC + path.sep) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
+    // single-page app fallback (e.g. /join/<token>)
+    return fs.readFile(path.join(PUBLIC, 'index.html'), (e, d) => {
+      res.writeHead(200, { 'Content-Type': MIME['.html'] }); res.end(d);
+    });
+  }
+  res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream' });
+  fs.createReadStream(file).pipe(res);
+}
+
+const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url, 'http://x');
+  if (!url.pathname.startsWith('/api/')) return serveStatic(req, res, decodeURIComponent(url.pathname));
+  try {
+    for (const r of routes) {
+      if (r.method !== req.method) continue;
+      const m = r.re.exec(url.pathname);
+      if (!m) continue;
+      const user = currentUser(req);
+      if (r.auth && !user) return send(res, 401, { error: 'Please log in.' });
+      const body = req.method === 'GET' || req.method === 'DELETE' ? {} : await readBody(req);
+      return await r.handler(req, res, { user, body, params: m.groups || {} });
+    }
+    send(res, 404, { error: 'Not found.' });
+  } catch (e) {
+    console.error(e);
+    send(res, 400, { error: 'Bad request.' });
+  }
+});
+
+if (require.main === module) server.listen(PORT, () => console.log(`Eri-Fam family tree running at http://localhost:${PORT}`));
+module.exports = server;

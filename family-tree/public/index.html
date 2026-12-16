@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Eri-Fam — Family Tree</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+
+<!-- Auth screen -->
+<section id="auth" class="hidden">
+  <div class="auth-card">
+    <h1>🌳 Eri-Fam</h1>
+    <p id="auth-sub" class="muted">Build your family tree and bring your relatives together.</p>
+    <div id="invite-note" class="note hidden"></div>
+    <form id="auth-form">
+      <input id="f-name" placeholder="Your full name" autocomplete="name">
+      <input id="f-email" type="email" placeholder="Email" autocomplete="email" required>
+      <input id="f-password" type="password" placeholder="Password (8+ characters)" autocomplete="current-password" required>
+      <div id="signup-extra">
+        <div class="row">
+          <input id="f-birth" type="number" placeholder="Birth year (optional)">
+          <select id="f-gender"><option value="">Gender</option><option value="male">Male</option><option value="female">Female</option></select>
+        </div>
+      </div>
+      <div id="auth-error" class="error"></div>
+      <button id="auth-submit" type="submit">Create my tree</button>
+    </form>
+    <p class="muted"><a href="#" id="auth-toggle">I already have an account</a></p>
+  </div>
+</section>
+
+<!-- App screen -->
+<section id="app" class="hidden">
+  <header>
+    <b>🌳 Eri-Fam</b>
+    <span id="count" class="muted"></span>
+    <span class="spacer"></span>
+    <button class="ghost" id="fit">Fit</button>
+    <button class="ghost" id="logout">Log out</button>
+  </header>
+  <div class="layout">
+    <div id="canvas"><svg id="svg"></svg>
+      <div id="empty" class="hidden muted">Click a person, then add relatives.</div>
+    </div>
+    <aside id="panel" class="hidden">
+      <button class="close" id="panel-close">×</button>
+      <h2 id="p-title"></h2>
+      <div id="p-meta" class="muted"></div>
+      <div id="p-badge"></div>
+
+      <div class="add-row">
+        <b>Add a relative</b>
+        <div class="btns">
+          <button data-rel="parent">+ Parent</button>
+          <button data-rel="spouse">+ Spouse</button>
+          <button data-rel="child">+ Child</button>
+          <button data-rel="sibling">+ Sibling</button>
+        </div>
+      </div>
+
+      <form id="person-form">
+        <label id="form-title">Edit details</label>
+        <input id="pf-name" placeholder="Full name" required>
+        <div class="row">
+          <select id="pf-gender"><option value="">Gender</option><option value="male">Male</option><option value="female">Female</option></select>
+          <input id="pf-birth" type="number" placeholder="Born">
+          <input id="pf-death" type="number" placeholder="Died">
+        </div>
+        <input id="pf-place" placeholder="Birthplace (city / town)">
+        <textarea id="pf-notes" rows="3" placeholder="Notes or a short story"></textarea>
+        <div id="pf-error" class="error"></div>
+        <div class="row">
+          <button type="submit" id="pf-save">Save</button>
+          <button type="button" class="ghost hidden" id="pf-cancel">Cancel</button>
+        </div>
+      </form>
+
+      <div id="invite-box">
+        <button class="ghost" id="invite-btn">🔗 Invite to join the tree</button>
+        <input id="invite-link" readonly class="hidden">
+      </div>
+      <button class="danger" id="delete-btn">Delete person</button>
+    </aside>
+  </div>
+</section>
+
+<script src="/app.js"></script>
+</body>
+</html>
