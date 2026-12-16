@@ -13,7 +13,9 @@ const PUBLIC = path.join(__dirname, 'public');
 
 // ---------- tiny JSON "database" ----------
 fs.mkdirSync(DATA_DIR, { recursive: true });
-let db = { users: [], trees: [], people: [], sessions: {}, invites: {} };
+let db = { users: [], trees: [], people: [], sessions: {}, invites: {},
+  history: [], connections: [], messages: [], notifications: [], memories: [],
+  mergeRequests: [], reports: [], blocks: [], dismissed: [] };
 if (fs.existsSync(DB_FILE)) db = Object.assign(db, JSON.parse(fs.readFileSync(DB_FILE, 'utf8')));
 let saveTimer = null;
 function save() {
@@ -64,7 +66,7 @@ function send(res, code, obj) {
 function readBody(req) {
   return new Promise((resolve, reject) => {
     let b = '';
-    req.on('data', d => { b += d; if (b.length > 1e6) { reject(new Error('too large')); req.destroy(); } });
+    req.on('data', d => { b += d; if (b.length > 3.5e6) { reject(new Error('too large')); req.destroy(); } });
     req.on('end', () => { try { resolve(b ? JSON.parse(b) : {}); } catch (e) { reject(e); } });
   });
 }
@@ -98,8 +100,13 @@ function isAncestor(treeId, maybeAncestorId, personId) {
 
 // ---------- API ----------
 const routes = [];
-const route = (method, pattern, handler, auth = true) =>
-  routes.push({ method, re: new RegExp('^' + pattern.replace(/:(\w+)/g, '(?<$1>[^/]+)') + '$'), handler, auth });
+const route = (method, pattern, handler, auth = true, raw = false) =>
+  routes.push({ method, re: new RegExp('^' + pattern.replace(/:(\w+)/g, '(?<$1>[^/]+)') + '$'), handler, auth, raw });
+function notify(userId, type, text, link) {
+  db.notifications.push({ id: uid(), userId, type, text, link: link || null, ts: Date.now(), read: false });
+  save();
+}
+const DEFAULT_SETTINGS = () => ({ discoverable: false, city: '', bio: '' });
 
 route('POST', '/api/signup', async (req, res, { body }) => {
   const email = clean(body.email).toLowerCase();
@@ -123,11 +130,15 @@ route('POST', '/api/signup', async (req, res, { body }) => {
     db.people.push({ id: personId, treeId, name, gender: clean(body.gender, 10), birthYear: yearOrNull(body.birthYear),
       deathYear: null, birthPlace: '', notes: '', fatherId: null, motherId: null, spouseId: null, claimedBy: null });
   }
-  const user = { id: uid(), email, name, pass: hashPw(password), treeId, personId };
+  const user = { id: uid(), email, name, pass: hashPw(password), treeId, personId, settings: DEFAULT_SETTINGS() };
   db.users.push(user);
   const person = db.people.find(p => p.id === personId);
   person.claimedBy = user.id;
-  if (invite) delete db.invites[body.invite];
+  if (invite) {
+    const inviter = db.users.find(u => u.id === invite.createdBy);
+    if (inviter) notify(inviter.id, 'joined', `${name} joined your family tree.`);
+    delete db.invites[body.invite];
+  }
   startSession(res, user.id);
   save();
   send(res, 200, { ok: true });
@@ -148,7 +159,7 @@ route('POST', '/api/logout', async (req, res) => {
 }, false);
 
 route('GET', '/api/me', async (req, res, { user }) => {
-  send(res, 200, { id: user.id, name: user.name, email: user.email, personId: user.personId });
+  send(res, 200, { id: user.id, name: user.name, email: user.email, personId: user.personId, settings: user.settings });
 });
 
 route('GET', '/api/invite-info/:token', async (req, res, { params }) => {
@@ -234,6 +245,7 @@ route('DELETE', '/api/people/:id', async (req, res, { user, params }) => {
   const p = findPerson(user, params.id);
   if (!p) return send(res, 404, { error: 'Not found.' });
   if (p.claimedBy) return send(res, 400, { error: 'This person has an account and cannot be deleted.' });
+  if (ctx.dropMemories) ctx.dropMemories(p.id);
   db.people = db.people.filter(x => x.id !== p.id);
   db.people.forEach(x => {
     if (x.fatherId === p.id) x.fatherId = null;
@@ -258,6 +270,11 @@ route('POST', '/api/people/:id/invite', async (req, res, { user, params }) => {
   send(res, 200, { token });
 });
 
+// ---------- phases 2-5: merging, discovery, connections, chat, memories, privacy ----------
+const ctx = { route, send, db, save, uid, clean, yearOrNull, findPerson, isAncestor, treePeople, publicPerson, notify,
+  DATA_DIR, DB_FILE, parseCookies };
+require('./social')(ctx);
+
 // ---------- static files ----------
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon' };
 function serveStatic(req, res, pathname) {
@@ -273,18 +290,38 @@ function serveStatic(req, res, pathname) {
   fs.createReadStream(file).pipe(res);
 }
 
+// very small in-memory rate limiter for auth endpoints
+const hits = new Map();
+function limited(req, key, max, windowMs) {
+  const k = key + ':' + (req.socket.remoteAddress || '');
+  const now = Date.now();
+  const arr = (hits.get(k) || []).filter(t => now - t < windowMs);
+  arr.push(now); hits.set(k, arr);
+  return arr.length > max;
+}
+setInterval(() => { const now = Date.now(); for (const [k, a] of hits) if (!a.some(t => now - t < 3600e3)) hits.delete(k); }, 600e3).unref();
+
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'same-origin');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Content-Security-Policy', "default-src 'self'; img-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-ancestors 'none'");
+  if (url.pathname === '/healthz') return send(res, 200, { ok: true });
   if (!url.pathname.startsWith('/api/')) return serveStatic(req, res, decodeURIComponent(url.pathname));
   try {
     for (const r of routes) {
       if (r.method !== req.method) continue;
       const m = r.re.exec(url.pathname);
       if (!m) continue;
+      if (req.method !== 'GET' && req.method !== 'DELETE' && !/application\/json/.test(req.headers['content-type'] || ''))
+        return send(res, 415, { error: 'Content-Type must be application/json.' });
+      if ((url.pathname === '/api/login' || url.pathname === '/api/signup') && limited(req, 'auth', 20, 5 * 60e3))
+        return send(res, 429, { error: 'Too many attempts. Try again in a few minutes.' });
       const user = currentUser(req);
       if (r.auth && !user) return send(res, 401, { error: 'Please log in.' });
       const body = req.method === 'GET' || req.method === 'DELETE' ? {} : await readBody(req);
-      return await r.handler(req, res, { user, body, params: m.groups || {} });
+      return await r.handler(req, res, { user, body, params: m.groups || {}, query: url.searchParams });
     }
     send(res, 404, { error: 'Not found.' });
   } catch (e) {

@@ -59,6 +59,7 @@ async function boot() {
   await loadPeople();
   select(selectedId && people.find(p => p.id === selectedId) ? selectedId : me.personId);
   fit();
+  if (window.initExtras) initExtras();
 }
 async function loadPeople() {
   people = await api('GET', '/api/people');
@@ -222,6 +223,7 @@ function renderPanel() {
   $('invite-link').classList.add('hidden');
   $('delete-btn').classList.toggle('hidden', p.claimed || adding);
   if (adding) $('pf-name').focus();
+  if (window.renderMemories) renderMemories(p, adding);
 }
 $('panel-close').onclick = () => { selectedId = null; draw(); renderPanel(); };
 document.querySelectorAll('[data-rel]').forEach(btn => btn.onclick = () => {
@@ -236,7 +238,7 @@ $('person-form').onsubmit = async e => {
   try {
     if (mode === 'add') {
       const created = await api('POST', '/api/people', { ...data, relation: addRel, anchorId: selectedId });
-      await loadPeople(); select(created.id);
+      await loadPeople(); select(created.id); fit();
     } else {
       await api('PUT', '/api/people/' + selectedId, data);
       await loadPeople(); renderPanel();

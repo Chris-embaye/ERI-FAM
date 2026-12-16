@@ -35,12 +35,20 @@
 <section id="app" class="hidden">
   <header>
     <b>🌳 Eri-Fam</b>
+    <nav id="nav">
+      <button data-view="tree" class="active">Tree</button>
+      <button data-view="discover">Discover</button>
+      <button data-view="messages">Messages <i class="badge-n hidden" id="b-messages"></i></button>
+      <button data-view="alerts">Alerts <i class="badge-n hidden" id="b-alerts"></i></button>
+      <button data-view="me">Me</button>
+    </nav>
     <span id="count" class="muted"></span>
     <span class="spacer"></span>
     <button class="ghost" id="fit">Fit</button>
     <button class="ghost" id="logout">Log out</button>
   </header>
-  <div class="layout">
+  <div id="dup-bar" class="hidden"><span id="dup-text"></span> <button id="dup-review">Review</button></div>
+  <div class="layout view" id="view-tree">
     <div id="canvas"><svg id="svg"></svg>
       <div id="empty" class="hidden muted">Click a person, then add relatives.</div>
     </div>
@@ -77,6 +85,17 @@
         </div>
       </form>
 
+      <div id="mem-box">
+        <b>Memories</b>
+        <div id="mem-list" class="muted">No memories yet.</div>
+        <form id="mem-form">
+          <textarea id="mem-text" rows="2" placeholder="Share a story or memory…"></textarea>
+          <input id="mem-photo" type="file" accept="image/png,image/jpeg,image/webp">
+          <div id="mem-error" class="error"></div>
+          <button type="submit">Add memory</button>
+        </form>
+      </div>
+
       <div id="invite-box">
         <button class="ghost" id="invite-btn">🔗 Invite to join the tree</button>
         <input id="invite-link" readonly class="hidden">
@@ -84,8 +103,80 @@
       <button class="danger" id="delete-btn">Delete person</button>
     </aside>
   </div>
+
+  <!-- Discover -->
+  <div class="page view hidden" id="view-discover">
+    <h2>Find people from your past</h2>
+    <p class="muted">Search by school or neighborhood and the years you were there. Only people who chose “let people find me” appear, and you only ever see their name and city.</p>
+    <form id="disc-form" class="card">
+      <div class="row">
+        <select id="d-kind"><option value="school">School</option><option value="place">Neighborhood / town</option></select>
+        <input id="d-q" placeholder="School or neighborhood name">
+        <input id="d-city" placeholder="City (optional)">
+      </div>
+      <div class="row">
+        <input id="d-from" type="number" placeholder="From year"><input id="d-to" type="number" placeholder="To year">
+        <button type="submit">Search</button>
+      </div>
+      <div id="d-error" class="error"></div>
+    </form>
+    <div id="d-results"></div>
+    <h3>People you may know</h3>
+    <div id="d-suggest" class="muted">Add schools and places in “Me” to get suggestions.</div>
+    <h3>Relatives already on Eri-Fam</h3>
+    <div id="d-trees" class="muted">No matching family trees found yet.</div>
+  </div>
+
+  <!-- Messages -->
+  <div class="view hidden chat-layout" id="view-messages">
+    <div id="chat-list"></div>
+    <div id="chat-pane">
+      <div id="chat-head" class="muted">Select a conversation</div>
+      <div id="chat-msgs"></div>
+      <form id="chat-form" class="hidden"><input id="chat-input" placeholder="Write a message…" autocomplete="off" maxlength="2000"><button>Send</button></form>
+    </div>
+  </div>
+
+  <!-- Alerts -->
+  <div class="page view hidden" id="view-alerts">
+    <h2>Requests</h2>
+    <div id="a-requests" class="muted">No pending requests.</div>
+    <h2>Notifications</h2>
+    <div id="a-notes" class="muted">Nothing new.</div>
+  </div>
+
+  <!-- Me -->
+  <div class="page view hidden" id="view-me">
+    <h2>Privacy</h2>
+    <form id="set-form" class="card">
+      <label class="check"><input type="checkbox" id="s-disc"> Let people find me (name and city only)</label>
+      <input id="s-city" placeholder="Your city (shown to people who find you)">
+      <input id="s-bio" placeholder="Short line about you (optional)" maxlength="300">
+      <div id="s-msg" class="muted"></div>
+      <button type="submit">Save</button>
+    </form>
+    <h2>Where you've been</h2>
+    <p class="muted">Add schools and neighborhoods with years. These are used to match you with people from your past.</p>
+    <form id="hist-form" class="card">
+      <div class="row">
+        <select id="h-kind"><option value="school">School</option><option value="place">Neighborhood / town</option></select>
+        <input id="h-name" placeholder="Name" required>
+        <input id="h-city" placeholder="City">
+      </div>
+      <div class="row"><input id="h-from" type="number" placeholder="From year"><input id="h-to" type="number" placeholder="To year"><button>Add</button></div>
+      <div id="h-error" class="error"></div>
+    </form>
+    <div id="h-list"></div>
+    <h2>Blocked people</h2>
+    <div id="blocked" class="muted">No one blocked.</div>
+    <h2>Account</h2>
+    <button class="danger" id="del-account">Delete my account</button>
+  </div>
+
+  <div id="modal" class="hidden"><div class="modal-card"><button class="close" id="modal-close">×</button><div id="modal-body"></div></div></div>
 </section>
 
 <script src="/app.js"></script>
+<script src="/extras.js"></script>
 </body>
 </html>
