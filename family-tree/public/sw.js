@@ -24,3 +24,12 @@ self.addEventListener('notificationclick', e => {
     return self.clients.openWindow('/');
   }));
 });
+
+// Real push: the server sends an encrypted payload even when the app is closed.
+self.addEventListener('push', e => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch { d = { body: e.data && e.data.text() }; }
+  e.waitUntil(self.registration.showNotification(d.title || 'Eri-Fam', {
+    body: d.body || '', tag: d.tag || 'erifam', icon: '/icons/icon-192.png', badge: '/icons/icon-192.png', data: { url: d.url || '/' },
+  }));
+});

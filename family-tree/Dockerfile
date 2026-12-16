@@ -1,6 +1,8 @@
 FROM node:22-alpine
 WORKDIR /app
-COPY package.json server.js social.js ./
+COPY package.json ./
+RUN npm install --omit=dev --no-audit --no-fund
+COPY server.js social.js extra.js more.js store.js smtp.js webpush.js backup.js migrate-to-pg.js ./
 COPY public ./public
 ENV PORT=8080 DATA_DIR=/data NODE_ENV=production
 VOLUME /data

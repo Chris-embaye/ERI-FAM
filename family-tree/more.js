@@ -27,6 +27,7 @@ module.exports = function register(ctx) {
     const beat = setInterval(() => res.write(': ping\n\n'), 25000);
     req.on('close', () => { clearInterval(beat); set.delete(res); if (!set.size) streams.delete(user.id); });
   }, true, true);
+  ctx.hasStream = userId => streams.has(userId);
   ctx.closeStreams = () => { for (const set of streams.values()) for (const r of set) r.end(); streams.clear(); };
 
   // ======================================================================

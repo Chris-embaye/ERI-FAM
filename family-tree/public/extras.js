@@ -410,10 +410,27 @@ function deviceNotify(title, body) {
   if (!('Notification' in window) || Notification.permission !== 'granted' || !document.hidden) return;
   navigator.serviceWorker && navigator.serviceWorker.ready.then(r => r.showNotification(title, { body, icon: '/icons/icon-192.png', tag: 'erifam' })).catch(() => new Notification(title, { body }));
 }
+const b64uToBytes = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 async function enableAlerts() {
   if (!('Notification' in window)) return alert('This browser does not support alerts.');
   const r = await Notification.requestPermission();
-  $('s-msg').textContent = r === 'granted' ? '✓ Alerts are on for this device while Eri-Fam is open in the background.' : 'Alerts are blocked — allow notifications for this site in your browser settings.';
+  if (r !== 'granted') { $('s-msg').textContent = 'Alerts are blocked — allow notifications for this site in your browser settings.'; return; }
+  try {
+    if (!('PushManager' in window)) throw new Error('no push');
+    const reg = await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uToBytes((await api('GET', '/api/push/key')).key) });
+    await api('POST', '/api/push/subscribe', sub.toJSON());
+    $('s-msg').textContent = '✓ Alerts are on. You will get messages and updates even when Eri-Fam is closed.';
+  } catch {
+    $('s-msg').textContent = '✓ Alerts are on while Eri-Fam is open in the background. (This browser can’t receive alerts when fully closed.)';
+  }
+}
+async function dropPush() {
+  try {
+    const reg = await navigator.serviceWorker.ready; const sub = await reg.pushManager.getSubscription();
+    if (sub) { await api('POST', '/api/push/unsubscribe', { endpoint: sub.endpoint }); await sub.unsubscribe(); }
+  } catch { /* ignore */ }
 }
 async function installApp() {
   $('menu').classList.add('hidden');

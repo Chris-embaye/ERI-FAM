@@ -44,11 +44,15 @@ Light/dark theme, top bar with search, **Home feed** (posts with photos, family 
 | Env var | Default | Purpose |
 |---|---|---|
 | `PORT` | 3000 | HTTP port |
-| `DATA_DIR` | `./data` | where `db.json` and `uploads/` live — mount a volume here |
+| `DATA_DIR` | `./data` | where `db.json` and `uploads/` live (file mode) — mount a volume here. Not needed with `DATABASE_URL` |
 | `ADMIN_EMAIL` | — | account allowed to read `GET /api/admin/reports` |
 | `NODE_ENV` | — | set to `production` to stop returning dev tokens from the API |
 | `BASE_URL` | request host | public URL used in verification / reset emails |
-| `MAIL_WEBHOOK_URL` | — | where outgoing emails are POSTed as `{to, subject, text}` |
+| `SMTP_URL` | — | send email through any SMTP provider: `smtps://user:pass@smtp.example.com:465` or `smtp://user:pass@host:587` (STARTTLS is required before credentials are sent). URL-encode special characters in the password |
+| `MAIL_FROM` | `Eri-Fam <no-reply@localhost>` | the From address used with `SMTP_URL` (must be allowed by your provider) |
+| `MAIL_WEBHOOK_URL` | — | alternative to SMTP: outgoing emails are POSTed as JSON `{to, subject, text}` (used only if `SMTP_URL` is not set) |
+| `DATABASE_URL` | — | use PostgreSQL instead of files, e.g. `postgres://user:pass@host:5432/db` (Supabase: use the "connection string" from Project Settings → Database). Tables are created automatically; photos are stored in the database too |
+| `VAPID_SUBJECT` | `mailto:admin@example.com` | contact address sent to push services — set it to a real address of yours |
 | `COOKIE_SECURE` | auto | `1` forces the `Secure` cookie flag (it's also set automatically when `X-Forwarded-Proto: https`) |
 | `BACKUP_DIR` | — | turns on daily automatic backups into this folder |
 | `BACKUP_KEEP` | 14 | how many backups to keep |
@@ -58,10 +62,24 @@ Light/dark theme, top bar with search, **Home feed** (posts with photos, family 
 ```bash
 docker build -t eri-fam . && docker run -p 8080:8080 -v erifam-data:/data eri-fam
 ```
-Put it behind HTTPS (Caddy, nginx, Cloud Run, Fly.io…) and set `NODE_ENV=production`, `BASE_URL`, `TRUST_PROXY=1` and `MAIL_WEBHOOK_URL`. The session cookie is marked `Secure` automatically when the proxy sends `X-Forwarded-Proto: https`.
+Put it behind HTTPS (Caddy, nginx, Cloud Run, Fly.io…) and set `NODE_ENV=production`, `BASE_URL`, `TRUST_PROXY=1`, `SMTP_URL`/`MAIL_FROM` and (recommended) `DATABASE_URL`. Phone/background push needs HTTPS. The session cookie is marked `Secure` automatically when the proxy sends `X-Forwarded-Proto: https`.
+
+## Storage modes
+- **Files (default):** `DATA_DIR/db.json` + `DATA_DIR/uploads/`. Zero setup; back up with `node backup.js` or `BACKUP_DIR`.
+- **PostgreSQL (`DATABASE_URL`):** each data collection is stored as a JSONB row in `eri_state` and photos in `eri_files`; the app creates both tables itself. This survives redeploys on hosts with throw-away disks. Back it up with `pg_dump` or your provider's managed backups (`BACKUP_DIR` is ignored in this mode).
+  - The app keeps its working data in memory and writes changes back within ~50 ms, and on shutdown (SIGTERM/SIGINT). It takes a Postgres advisory lock at startup, so **run exactly one instance per database** — a second one refuses to start rather than overwrite data. This is built for thousands of users, not for horizontal scaling; `schema.sql` is the fully relational layout to migrate to if you outgrow it.
+  - Moving existing data: stop the app, then `DATABASE_URL=postgres://… DATA_DIR=./data node migrate-to-pg.js` copies `db.json` and all photos into Postgres.
+
+## Email and push
+- **Email:** with `SMTP_URL` set, verification and reset emails are sent for real (header-injection safe, UTF-8, TLS enforced for logins). Without it they are printed to the console and `outbox.log` for testing.
+- **Push notifications:** *Settings → Turn on alerts* subscribes the device with standard Web Push (VAPID keys are generated on first use and stored with your data, so subscriptions survive restarts). People with the app open get the instant live update; everyone else gets a push on their phone/desktop. Only the real push services (Google, Mozilla, Apple, Microsoft) are accepted as endpoints, and dead subscriptions are removed automatically. iPhone requires installing the site to the Home Screen first. Needs HTTPS.
+
+## Tests
+`npm test` runs everything. The Postgres test is skipped unless `TEST_DATABASE_URL` is set (it **drops** the `eri_state`/`eri_files` tables there, so point it at a scratch database): `TEST_DATABASE_URL=postgres://user:pw@localhost:5432/scratch npm run test:pg`.
 
 ## Known limits (honest list)
-- Storage is still a single JSON file: fine for a pilot (hundreds of families). `schema.sql` is the planned Postgres/Supabase layout, **but the app is not yet connected to it** — that migration needs a real database and credentials.
+- The email, push and Postgres code is tested against local mock servers and a local Postgres, not against a real mail provider, real Google/Apple push services or a hosted database — do one real end-to-end check after deploying.
+- The Terms and Privacy pages are templates with `[bracketed]` gaps: fill them in and have them reviewed by a lawyer before launch.
 - Tigrinya and Arabic cover the main screens only (the rest falls back to English) and are first drafts that need native-speaker review.
-- Chat is polled every 8 s (no websockets or push); no mobile-store app (the site is responsive and can be wrapped later).
+- No mobile-store app (the site is responsive and installable from the browser; it can be wrapped later).
 - Rate limiting is per-process and in-memory.

@@ -87,7 +87,7 @@ $('auth-form').onsubmit = async e => {
     }
   } catch (err) { $('auth-error').textContent = err.message; }
 };
-$('logout').onclick = async () => { await api('POST', '/api/logout'); location.href = '/'; };
+$('logout').onclick = async () => { if (typeof dropPush === 'function') await dropPush(); await api('POST', '/api/logout'); location.href = '/'; };
 
 // ---------- boot ----------
 async function boot() {

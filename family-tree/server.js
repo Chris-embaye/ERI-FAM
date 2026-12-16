@@ -8,24 +8,13 @@ const crypto = require('crypto');
 
 const PORT = process.env.PORT || 3000;
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
-const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC = path.join(__dirname, 'public');
 
-// ---------- tiny JSON "database" ----------
-fs.mkdirSync(DATA_DIR, { recursive: true });
-let db = { users: [], trees: [], people: [], sessions: {}, invites: {},
-  history: [], connections: [], messages: [], notifications: [], memories: [],
-  mergeRequests: [], reports: [], blocks: [], dismissed: [], posts: [], tokens: [] };
-if (fs.existsSync(DB_FILE)) db = Object.assign(db, JSON.parse(fs.readFileSync(DB_FILE, 'utf8')));
-let saveTimer = null;
-function save() {
-  clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
-    const tmp = DB_FILE + '.tmp';
-    fs.writeFileSync(tmp, JSON.stringify(db));
-    fs.renameSync(tmp, DB_FILE);
-  }, 50);
-}
+// ---------- storage (file or Postgres — see store.js) ----------
+const store = require('./store').createStore({ dataDir: DATA_DIR, databaseUrl: process.env.DATABASE_URL });
+const db = store.db;
+const save = () => store.save();
+const ready = store.ready;
 const uid = () => crypto.randomBytes(8).toString('hex');
 
 // ---------- auth helpers ----------
@@ -105,7 +94,7 @@ const routes = [];
 const route = (method, pattern, handler, auth = true, raw = false) =>
   routes.push({ method, re: new RegExp('^' + pattern.replace(/:(\w+)/g, '(?<$1>[^/]+)') + '$'), handler, auth, raw });
 function notify(userId, type, text, link) {
-  if (ctx.push) ctx.push(userId, { type: 'notify' });
+  if (ctx.push) ctx.push(userId, { type: 'notify', text });
   db.notifications.push({ id: uid(), userId, type, text, link: link || null, ts: Date.now(), read: false });
   save();
 }
@@ -283,10 +272,11 @@ route('POST', '/api/people/:id/invite', async (req, res, { user, params }) => {
 
 // ---------- phases 2-5: merging, discovery, connections, chat, memories, privacy ----------
 const ctx = { route, send, db, save, uid, clean, yearOrNull, findPerson, isAncestor, treePeople, publicPerson, notify,
-  DATA_DIR, DB_FILE, parseCookies, hashPw, checkPw };
+  DATA_DIR, parseCookies, hashPw, checkPw, files: store.files, store };
 require('./social')(ctx);
 require('./extra')(ctx);
 require('./more')(ctx);
+require('./webpush').register(ctx);
 
 // ---------- static files ----------
 const MIME = { '.webmanifest': 'application/manifest+json', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon' };
@@ -344,8 +334,19 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
+process.on('unhandledRejection', e => console.error('unhandled error:', e && e.message));
 if (require.main === module) {
-  server.listen(PORT, () => console.log(`Eri-Fam family tree running at http://localhost:${PORT}`));
-  if (process.env.BACKUP_DIR) require('./backup').schedule({ dataDir: DATA_DIR, backupDir: process.env.BACKUP_DIR, keep: Number(process.env.BACKUP_KEEP) || 14, flush: () => save() });
+  ready.then(() => {
+    server.listen(PORT, () => console.log(`Eri-Fam family tree running at http://localhost:${PORT} (storage: ${store.kind === 'pg' ? 'PostgreSQL' : 'files in ' + DATA_DIR})`));
+    if (process.env.BACKUP_DIR) {
+      if (store.kind === 'file') require('./backup').schedule({ dataDir: DATA_DIR, backupDir: process.env.BACKUP_DIR, keep: Number(process.env.BACKUP_KEEP) || 14, flush: () => save() });
+      else console.log('BACKUP_DIR is ignored with PostgreSQL — use pg_dump or your provider\'s managed backups.');
+    }
+  }).catch(e => { console.error('Startup failed:', e.message); process.exit(1); });
+  // write everything out before the process goes away (deploys, Ctrl-C)
+  for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, async () => { try { await store.close(); } finally { process.exit(0); } });
 }
 module.exports = server;
+server.ready = ready;
+server.store = store;
+server.ctx = ctx;

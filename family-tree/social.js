@@ -7,8 +7,7 @@ const crypto = require('crypto');
 
 module.exports = function register(ctx) {
   const { route, send, db, save, uid, clean, yearOrNull, findPerson, isAncestor, treePeople, publicPerson, notify, DATA_DIR } = ctx;
-  const UPLOADS = path.join(DATA_DIR, 'uploads');
-  fs.mkdirSync(UPLOADS, { recursive: true });
+  const files = ctx.files;
 
   // ---------- fuzzy matching ----------
   const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
@@ -436,7 +435,7 @@ module.exports = function register(ctx) {
     if (buf.length > 12 && buf.slice(0, 4).toString() === 'RIFF' && buf.slice(8, 12).toString() === 'WEBP') return 'image/webp';
     return null;
   }
-  function saveImage(dataUrl) {
+  async function saveImage(dataUrl) {
     const m = /^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/.exec(String(dataUrl));
     if (!m) return { error: 'Photo must be a PNG, JPEG or WebP image.' };
     const buf = Buffer.from(m[2], 'base64');
@@ -444,10 +443,10 @@ module.exports = function register(ctx) {
     const type = sniff(buf);
     if (!type) return { error: 'That file is not a valid image.' };
     const file = crypto.randomBytes(12).toString('hex') + '.' + EXT[type];
-    fs.writeFileSync(path.join(UPLOADS, file), buf);
+    await files.put(file, buf);
     return { file };
   }
-  const removeFile = f => { if (f) fs.rm(path.join(UPLOADS, f), { force: true }, () => {}); };
+  const removeFile = f => { if (f) files.del(f); };
   const fmtMemory = m => ({ id: m.id, personId: m.personId, text: m.text, photo: m.photo ? '/api/photos/' + m.photo : null,
     author: (userById(m.authorId) || { name: 'Former member' }).name, authorId: m.authorId, ts: m.ts });
 
@@ -461,7 +460,7 @@ module.exports = function register(ctx) {
     const text = clean(body.text, 3000);
     let photo = null;
     if (body.photo) {
-      const r = saveImage(body.photo);
+      const r = await saveImage(body.photo);
       if (r.error) return send(res, 400, { error: r.error });
       photo = r.file;
     }
@@ -478,7 +477,7 @@ module.exports = function register(ctx) {
     removeMemory(m); save(); send(res, 200, { ok: true });
   });
   function removeMemory(m) {
-    if (m.photo) fs.rm(path.join(UPLOADS, m.photo), { force: true }, () => {});
+    removeFile(m.photo);
     db.memories = db.memories.filter(x => x !== m);
   }
   ctx.dropMemories = personId => db.memories.filter(m => m.personId === personId).forEach(removeMemory);
@@ -489,8 +488,10 @@ module.exports = function register(ctx) {
     const allowed = m ? m.treeId === user.treeId : post && ctx.canSeePost && ctx.canSeePost(user, post);
     if (!allowed) return send(res, 404, { error: 'Not found.' });
     const type = { png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp' }[path.extname(params.file).slice(1)];
-    res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'private, max-age=86400' });
-    fs.createReadStream(path.join(UPLOADS, params.file)).pipe(res);
+    const buf = await files.get(params.file);
+    if (!buf) return send(res, 404, { error: 'Not found.' });
+    res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'private, max-age=86400', 'Content-Length': buf.length });
+    res.end(buf);
   }, true, true);
 
   // ======================================================================
@@ -547,6 +548,6 @@ module.exports = function register(ctx) {
   });
 
   // exported for tests
-  Object.assign(ctx, { fmtMemory, isBlocked, userById, connectionStatus, publicUser, settingsOf, canChat, visibleUsers, textSim, nameSim, saveImage, removeFile, UPLOADS, deleteHooks: [] });
+  Object.assign(ctx, { fmtMemory, isBlocked, userById, connectionStatus, publicUser, settingsOf, canChat, visibleUsers, textSim, nameSim, saveImage, removeFile, deleteHooks: [] });
   ctx.internals = { nameSim, textSim, yearOverlap, findDuplicates, mergePeople };
 };

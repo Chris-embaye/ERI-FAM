@@ -29,18 +29,28 @@ module.exports = function register(ctx) {
     return t;
   }
   const baseUrl = req => process.env.BASE_URL || `${(req.headers['x-forwarded-proto'] || 'http').split(',')[0]}://${req.headers.host}`;
-  // Emails are POSTed as JSON to MAIL_WEBHOOK_URL when set (plug in Resend, SendGrid, Zapier, …);
-  // otherwise they are written to the console and data/outbox.log so you can test locally.
+  // Email delivery, first match wins:
+  //   SMTP_URL (+ MAIL_FROM)  → any SMTP provider (see smtp.js)
+  //   MAIL_WEBHOOK_URL        → JSON POST {to, subject, text} (Resend, SendGrid, Zapier, …)
+  //   otherwise               → console + data/outbox.log so you can test locally
   async function mail(to, subject, text) {
-    if (process.env.MAIL_WEBHOOK_URL) {
+    if (process.env.SMTP_URL) {
+      try {
+        await require('./smtp').send({ url: process.env.SMTP_URL, from: process.env.MAIL_FROM || 'Eri-Fam <no-reply@localhost>', to, subject, text });
+      } catch (e) { console.error('mail delivery failed:', e.message); }
+    } else if (process.env.MAIL_WEBHOOK_URL) {
       try {
         await fetch(process.env.MAIL_WEBHOOK_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ to, subject, text }) });
       } catch (e) { console.error('mail delivery failed'); }
     } else {
-      fs.appendFileSync(path.join(DATA_DIR, 'outbox.log'), `--- ${new Date().toISOString()}\nTo: ${to}\nSubject: ${subject}\n${text}\n\n`);
+      try {
+        fs.mkdirSync(DATA_DIR, { recursive: true });
+        fs.appendFileSync(path.join(DATA_DIR, 'outbox.log'), `--- ${new Date().toISOString()}\nTo: ${to}\nSubject: ${subject}\n${text}\n\n`);
+      } catch { /* the console line below is enough */ }
       console.log(`[mail → ${to}] ${subject}\n${text}`);
     }
   }
+  ctx.mail = mail;
   ctx.sendVerification = (user, req) => {
     const token = issueToken(user.id, 'verify', 3 * 864e5);
     mail(user.email, 'Verify your Eri-Fam email', `Hi ${user.name},\n\nConfirm your email to unlock finding friends and relatives:\n${baseUrl(req)}/verify/${token}\n`);
@@ -120,7 +130,7 @@ module.exports = function register(ctx) {
     if (!text && !body.photo) return send(res, 400, { error: 'Write something or add a photo.' });
     if (db.posts.filter(p => p.authorId === user.id && Date.now() - p.ts < 3600e3).length >= 20) return send(res, 429, { error: 'You are posting very quickly. Try again later.' });
     let photo = null;
-    if (body.photo) { const r = saveImage(body.photo); if (r.error) return send(res, 400, { error: r.error }); photo = r.file; }
+    if (body.photo) { const r = await saveImage(body.photo); if (r.error) return send(res, 400, { error: r.error }); photo = r.file; }
     const p = { id: uid(), authorId: user.id, text, photo, audience: body.audience === 'friends' ? 'friends' : 'family', ts: Date.now(), likes: [], comments: [] };
     db.posts.push(p); save();
     send(res, 200, fmtPost(p, user));
@@ -188,7 +198,7 @@ module.exports = function register(ctx) {
   });
 
   route('PUT', '/api/avatar', async (req, res, { user, body }) => {
-    const r = saveImage(body.photo);
+    const r = await saveImage(body.photo);
     if (r.error) return send(res, 400, { error: r.error });
     removeFile(user.avatar); user.avatar = r.file; save();
     send(res, 200, { avatar: '/api/avatars/' + r.file });
@@ -198,8 +208,10 @@ module.exports = function register(ctx) {
     const owner = db.users.find(u => u.avatar === params.file);
     if (!owner || !/^[a-f0-9]+\.(png|jpg|webp)$/.test(params.file)) return send(res, 404, { error: 'Not found.' });
     const type = { png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp' }[path.extname(params.file).slice(1)];
-    res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'private, max-age=3600' });
-    fs.createReadStream(path.join(ctx.UPLOADS, params.file)).pipe(res);
+    const buf = await ctx.files.get(params.file);
+    if (!buf) return send(res, 404, { error: 'Not found.' });
+    res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'private, max-age=3600', 'Content-Length': buf.length });
+    res.end(buf);
   }, true, true);
 
   route('GET', '/api/search', async (req, res, { user, query }) => {
