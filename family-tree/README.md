@@ -19,20 +19,37 @@ npm test             # API tests (test.js + test-social.js)
 | **4 · Memories** | Stories and photos on any person (PNG/JPEG/WebP, validated by file signature, auth-checked when served, shrunk in the browser before upload) |
 | **5 · Safety & launch** | Everyone is **not discoverable by default**; only name + city are ever shown; block, report, delete account (erases messages/history, keeps the tree node); login/signup rate limit; CSP + security headers; `/healthz`; Dockerfile; admin report list (`ADMIN_EMAIL`) |
 
+## Facebook-style app shell
+Light/dark theme, top bar with search, **Home feed** (posts with photos, family or friends audience, likes, comments), **profiles** (avatar, about, mutual schools, posts), Messenger-style chat, notification badges, phone layout with a bottom tab bar, and three languages — **English, Tigrinya (ትግርኛ), Arabic (RTL)**.
+
+## More features
+- **Email verification & password reset** — unverified accounts can use the app but can't become discoverable or send requests (anti-fake-account). Emails go to `MAIL_WEBHOOK_URL` (JSON POST) if set; otherwise they're printed to the console and `data/outbox.log`, and in dev (`NODE_ENV` ≠ `production`) the API also returns the token so you can test without email.
+- **Onboarding** for new accounts: parents → where you grew up → privacy choice.
+- **How are we related?** Every person in the tree shows their relationship to you (grandfather, 1st cousin, wife of your uncle…).
+- **GEDCOM import / export** (menu → *Export / Import tree*) — compatible with Ancestry, MyHeritage, FamilySearch.
+- **Download the tree as an image or print/PDF** from the tree toolbar.
+- **Global search** for people (family, plus discoverable members) and for people inside your tree.
+
 ## Configuration
 | Env var | Default | Purpose |
 |---|---|---|
 | `PORT` | 3000 | HTTP port |
 | `DATA_DIR` | `./data` | where `db.json` and `uploads/` live — mount a volume here |
 | `ADMIN_EMAIL` | — | account allowed to read `GET /api/admin/reports` |
+| `NODE_ENV` | — | set to `production` to stop returning dev tokens from the API |
+| `BASE_URL` | request host | public URL used in verification / reset emails |
+| `MAIL_WEBHOOK_URL` | — | where outgoing emails are POSTed as `{to, subject, text}` |
+| `COOKIE_SECURE` | auto | `1` forces the `Secure` cookie flag (it's also set automatically when `X-Forwarded-Proto: https`) |
+| `TRUST_PROXY` | — | `1` to rate-limit by `X-Forwarded-For` behind a proxy |
 
 ## Deploy
 ```bash
 docker build -t eri-fam . && docker run -p 8080:8080 -v erifam-data:/data eri-fam
 ```
-Put it behind HTTPS (Caddy, nginx, Cloud Run, Fly.io…). Behind a proxy that terminates TLS, the session cookie should also be marked `Secure` — set that before going public.
+Put it behind HTTPS (Caddy, nginx, Cloud Run, Fly.io…) and set `NODE_ENV=production`, `BASE_URL`, `TRUST_PROXY=1` and `MAIL_WEBHOOK_URL`. The session cookie is marked `Secure` automatically when the proxy sends `X-Forwarded-Proto: https`.
 
 ## Known limits (honest list)
-- Storage is a single JSON file: fine for a pilot (hundreds of families), move to Postgres/Supabase before real growth. All data access is in `server.js`/`social.js`, so the swap is contained.
-- Chat is polled every 8 s (no websockets/push yet); no email verification or password reset yet; no mobile app store build (the site is responsive and can be wrapped later).
+- Storage is still a single JSON file: fine for a pilot (hundreds of families). `schema.sql` is the planned Postgres/Supabase layout, **but the app is not yet connected to it** — that migration needs a real database and credentials.
+- Tigrinya and Arabic cover the main screens only (the rest falls back to English) and are first drafts that need native-speaker review.
+- Chat is polled every 8 s (no websockets or push); no mobile-store app (the site is responsive and can be wrapped later).
 - Rate limiting is per-process and in-memory.

@@ -15,7 +15,7 @@ const PUBLIC = path.join(__dirname, 'public');
 fs.mkdirSync(DATA_DIR, { recursive: true });
 let db = { users: [], trees: [], people: [], sessions: {}, invites: {},
   history: [], connections: [], messages: [], notifications: [], memories: [],
-  mergeRequests: [], reports: [], blocks: [], dismissed: [] };
+  mergeRequests: [], reports: [], blocks: [], dismissed: [], posts: [], tokens: [] };
 if (fs.existsSync(DB_FILE)) db = Object.assign(db, JSON.parse(fs.readFileSync(DB_FILE, 'utf8')));
 let saveTimer = null;
 function save() {
@@ -51,10 +51,11 @@ function currentUser(req) {
   if (!s || s.exp < Date.now()) return null;
   return db.users.find(u => u.id === s.userId) || null;
 }
-function startSession(res, userId) {
+const isHttps = req => process.env.COOKIE_SECURE === '1' || (req.headers['x-forwarded-proto'] || '').split(',')[0].trim() === 'https';
+function startSession(req, res, userId) {
   const sid = crypto.randomBytes(24).toString('hex');
   db.sessions[sid] = { userId, exp: Date.now() + 30 * 864e5 };
-  res.setHeader('Set-Cookie', `sid=${sid}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${30 * 86400}`);
+  res.setHeader('Set-Cookie', `sid=${sid}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${30 * 86400}${isHttps(req) ? '; Secure' : ''}`);
   save();
 }
 
@@ -130,7 +131,7 @@ route('POST', '/api/signup', async (req, res, { body }) => {
     db.people.push({ id: personId, treeId, name, gender: clean(body.gender, 10), birthYear: yearOrNull(body.birthYear),
       deathYear: null, birthPlace: '', notes: '', fatherId: null, motherId: null, spouseId: null, claimedBy: null });
   }
-  const user = { id: uid(), email, name, pass: hashPw(password), treeId, personId, settings: DEFAULT_SETTINGS() };
+  const user = { id: uid(), email, name, pass: hashPw(password), treeId, personId, settings: DEFAULT_SETTINGS(), verified: false, avatar: null, onboarded: false, createdAt: Date.now() };
   db.users.push(user);
   const person = db.people.find(p => p.id === personId);
   person.claimedBy = user.id;
@@ -139,15 +140,16 @@ route('POST', '/api/signup', async (req, res, { body }) => {
     if (inviter) notify(inviter.id, 'joined', `${name} joined your family tree.`);
     delete db.invites[body.invite];
   }
-  startSession(res, user.id);
+  startSession(req, res, user.id);
   save();
-  send(res, 200, { ok: true });
+  const devToken = ctx.sendVerification ? ctx.sendVerification(user, req) : null;
+  send(res, 200, { ok: true, ...(process.env.NODE_ENV !== 'production' && devToken ? { devToken } : {}) });
 }, false);
 
 route('POST', '/api/login', async (req, res, { body }) => {
   const user = db.users.find(u => u.email === clean(body.email).toLowerCase());
   if (!user || !checkPw(String(body.password || ''), user.pass)) return send(res, 401, { error: 'Wrong email or password.' });
-  startSession(res, user.id);
+  startSession(req, res, user.id);
   send(res, 200, { ok: true });
 }, false);
 
@@ -158,8 +160,11 @@ route('POST', '/api/logout', async (req, res) => {
   send(res, 200, { ok: true });
 }, false);
 
+route('POST', '/api/onboarded', async (req, res, { user }) => { user.onboarded = true; save(); send(res, 200, { ok: true }); });
+
 route('GET', '/api/me', async (req, res, { user }) => {
-  send(res, 200, { id: user.id, name: user.name, email: user.email, personId: user.personId, settings: user.settings });
+  send(res, 200, { id: user.id, name: user.name, email: user.email, personId: user.personId, settings: user.settings,
+    verified: user.verified !== false, onboarded: user.onboarded !== false, avatar: user.avatar ? '/api/avatars/' + user.avatar : null });
 });
 
 route('GET', '/api/invite-info/:token', async (req, res, { params }) => {
@@ -272,8 +277,9 @@ route('POST', '/api/people/:id/invite', async (req, res, { user, params }) => {
 
 // ---------- phases 2-5: merging, discovery, connections, chat, memories, privacy ----------
 const ctx = { route, send, db, save, uid, clean, yearOrNull, findPerson, isAncestor, treePeople, publicPerson, notify,
-  DATA_DIR, DB_FILE, parseCookies };
+  DATA_DIR, DB_FILE, parseCookies, hashPw, checkPw };
 require('./social')(ctx);
+require('./extra')(ctx);
 
 // ---------- static files ----------
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon' };
@@ -293,7 +299,8 @@ function serveStatic(req, res, pathname) {
 // very small in-memory rate limiter for auth endpoints
 const hits = new Map();
 function limited(req, key, max, windowMs) {
-  const k = key + ':' + (req.socket.remoteAddress || '');
+  const ip = process.env.TRUST_PROXY === '1' ? String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() : '';
+  const k = key + ':' + (ip || req.socket.remoteAddress || '');
   const now = Date.now();
   const arr = (hits.get(k) || []).filter(t => now - t < windowMs);
   arr.push(now); hits.set(k, arr);
@@ -306,7 +313,7 @@ const server = http.createServer(async (req, res) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'same-origin');
   res.setHeader('X-Frame-Options', 'DENY');
-  res.setHeader('Content-Security-Policy', "default-src 'self'; img-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-ancestors 'none'");
+  res.setHeader('Content-Security-Policy', "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-ancestors 'none'");
   if (url.pathname === '/healthz') return send(res, 200, { ok: true });
   if (!url.pathname.startsWith('/api/')) return serveStatic(req, res, decodeURIComponent(url.pathname));
   try {
@@ -316,7 +323,7 @@ const server = http.createServer(async (req, res) => {
       if (!m) continue;
       if (req.method !== 'GET' && req.method !== 'DELETE' && !/application\/json/.test(req.headers['content-type'] || ''))
         return send(res, 415, { error: 'Content-Type must be application/json.' });
-      if ((url.pathname === '/api/login' || url.pathname === '/api/signup') && limited(req, 'auth', 20, 5 * 60e3))
+      if (['/api/login', '/api/signup', '/api/forgot', '/api/reset'].includes(url.pathname) && limited(req, 'auth', 20, 5 * 60e3))
         return send(res, 429, { error: 'Too many attempts. Try again in a few minutes.' });
       const user = currentUser(req);
       if (r.auth && !user) return send(res, 401, { error: 'Please log in.' });

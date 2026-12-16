@@ -6,6 +6,6 @@
   "engines": { "node": ">=18" },
   "scripts": {
     "start": "node server.js",
-    "test": "node test.js && node test-social.js"
+    "test": "node test.js && node test-social.js && node test-extra.js"
   }
 }

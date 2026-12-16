@@ -22,9 +22,13 @@ server.listen(0, async () => {
   const ok = async (p, code = 200) => { const r = await p; assert.strictEqual(r.status, code, JSON.stringify(r.data)); return r.data; };
   try {
     // two separate families that share a relative
-    await ok(a('POST', '/api/signup', { name: 'Daniel Tesfay', email: 'a@x.com', password: 'password1', birthYear: 1990 }));
-    await ok(b('POST', '/api/signup', { name: 'Rahel Tesfay', email: 'b@x.com', password: 'password1', birthYear: 1993 }));
-    await ok(c('POST', '/api/signup', { name: 'Yonas Berhe', email: 'c@x.com', password: 'password1', birthYear: 1991 }));
+    const su = async (cl, body) => { const r = await ok(cl('POST', '/api/signup', body)); await ok(cl('POST', '/api/verify', { token: r.devToken })); };
+    await ok(a('POST', '/api/signup', { name: 'Unverified', email: 'u@x.com', password: 'password1' }));
+    await ok(a('PUT', '/api/settings', { discoverable: true }), 403); // must verify first
+    await ok(a('POST', '/api/logout'));
+    await su(a, { name: 'Daniel Tesfay', email: 'a@x.com', password: 'password1', birthYear: 1990 });
+    await su(b, { name: 'Rahel Tesfay', email: 'b@x.com', password: 'password1', birthYear: 1993 });
+    await su(c, { name: 'Yonas Berhe', email: 'c@x.com', password: 'password1', birthYear: 1991 });
     const ma = await ok(a('GET', '/api/me')), mb = await ok(b('GET', '/api/me')), mc = await ok(c('GET', '/api/me'));
 
     // ---- Phase 2: cross-tree match + merge ----

@@ -55,7 +55,7 @@ module.exports = function register(ctx) {
   const userById = id => db.users.find(u => u.id === id);
   const isBlocked = (a, b) => db.blocks.some(x => (x.userId === a && x.blockedId === b) || (x.userId === b && x.blockedId === a));
   const pairKey = (a, b) => [a, b].sort().join('|');
-  const publicUser = u => ({ id: u.id, name: u.name, city: settingsOf(u).city, bio: settingsOf(u).bio });
+  const publicUser = u => ({ id: u.id, name: u.name, city: settingsOf(u).city, bio: settingsOf(u).bio, avatar: u.avatar ? '/api/avatars/' + u.avatar : null });
   const needBody = (res, cond, msg) => { if (!cond) { send(res, 400, { error: msg }); return false; } return true; };
 
   // ======================================================================
@@ -229,7 +229,10 @@ module.exports = function register(ctx) {
   route('GET', '/api/settings', async (req, res, { user }) => send(res, 200, settingsOf(user)));
   route('PUT', '/api/settings', async (req, res, { user, body }) => {
     const s = settingsOf(user);
-    if ('discoverable' in body) s.discoverable = !!body.discoverable;
+    if ('discoverable' in body) {
+      if (body.discoverable && user.verified === false) return send(res, 403, { error: 'Please verify your email first (check your inbox).' });
+      s.discoverable = !!body.discoverable;
+    }
     if ('city' in body) s.city = clean(body.city, 80);
     if ('bio' in body) s.bio = clean(body.bio, 300);
     save(); send(res, 200, s);
@@ -318,6 +321,7 @@ module.exports = function register(ctx) {
     const target = userById(body.toUserId);
     if (!target || target.id === user.id) return send(res, 404, { error: 'Person not found.' });
     if (isBlocked(user.id, target.id)) return send(res, 403, { error: 'You cannot contact this person.' });
+    if (user.verified === false) return send(res, 403, { error: 'Please verify your email first (check your inbox).' });
     if (!settingsOf(target).discoverable && target.treeId !== user.treeId) return send(res, 403, { error: 'This person is not accepting requests.' });
     const ex = connectionStatus(user.id, target.id);
     if (ex) return send(res, 409, { error: ex.status === 'connected' ? 'You are already connected.' : 'A request is already pending.' });
@@ -430,6 +434,18 @@ module.exports = function register(ctx) {
     if (buf.length > 12 && buf.slice(0, 4).toString() === 'RIFF' && buf.slice(8, 12).toString() === 'WEBP') return 'image/webp';
     return null;
   }
+  function saveImage(dataUrl) {
+    const m = /^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/.exec(String(dataUrl));
+    if (!m) return { error: 'Photo must be a PNG, JPEG or WebP image.' };
+    const buf = Buffer.from(m[2], 'base64');
+    if (buf.length > 2.5e6) return { error: 'Photo is too large (max 2.5 MB).' };
+    const type = sniff(buf);
+    if (!type) return { error: 'That file is not a valid image.' };
+    const file = crypto.randomBytes(12).toString('hex') + '.' + EXT[type];
+    fs.writeFileSync(path.join(UPLOADS, file), buf);
+    return { file };
+  }
+  const removeFile = f => { if (f) fs.rm(path.join(UPLOADS, f), { force: true }, () => {}); };
   const fmtMemory = m => ({ id: m.id, personId: m.personId, text: m.text, photo: m.photo ? '/api/photos/' + m.photo : null,
     author: (userById(m.authorId) || { name: 'Former member' }).name, authorId: m.authorId, ts: m.ts });
 
@@ -443,14 +459,9 @@ module.exports = function register(ctx) {
     const text = clean(body.text, 3000);
     let photo = null;
     if (body.photo) {
-      const m = /^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/.exec(String(body.photo));
-      if (!m) return send(res, 400, { error: 'Photo must be a PNG, JPEG or WebP image.' });
-      const buf = Buffer.from(m[2], 'base64');
-      if (buf.length > 2.5e6) return send(res, 400, { error: 'Photo is too large (max 2.5 MB).' });
-      const type = sniff(buf);
-      if (!type) return send(res, 400, { error: 'That file is not a valid image.' });
-      photo = crypto.randomBytes(12).toString('hex') + '.' + EXT[type];
-      fs.writeFileSync(path.join(UPLOADS, photo), buf);
+      const r = saveImage(body.photo);
+      if (r.error) return send(res, 400, { error: r.error });
+      photo = r.file;
     }
     if (!text && !photo) return send(res, 400, { error: 'Write a story or add a photo.' });
     const mem = { id: uid(), treeId: user.treeId, personId: p.id, authorId: user.id, text, photo, ts: Date.now() };
@@ -472,10 +483,12 @@ module.exports = function register(ctx) {
 
   route('GET', '/api/photos/:file', async (req, res, { user, params }) => {
     const m = db.memories.find(x => x.photo === params.file);
-    if (!m || m.treeId !== user.treeId) return send(res, 404, { error: 'Not found.' });
-    const type = { png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp' }[path.extname(m.photo).slice(1)];
+    const post = !m && db.posts.find(x => x.photo === params.file);
+    const allowed = m ? m.treeId === user.treeId : post && ctx.canSeePost && ctx.canSeePost(user, post);
+    if (!allowed) return send(res, 404, { error: 'Not found.' });
+    const type = { png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp' }[path.extname(params.file).slice(1)];
     res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'private, max-age=86400' });
-    fs.createReadStream(path.join(UPLOADS, m.photo)).pipe(res);
+    fs.createReadStream(path.join(UPLOADS, params.file)).pipe(res);
   }, true, true);
 
   // ======================================================================
@@ -520,6 +533,7 @@ module.exports = function register(ctx) {
     db.blocks = db.blocks.filter(b => b.userId !== id && b.blockedId !== id);
     db.mergeRequests = db.mergeRequests.filter(m => m.fromUserId !== id && m.toUserId !== id);
     for (const [k, inv] of Object.entries(db.invites)) if (inv.createdBy === id) delete db.invites[k];
+    (ctx.deleteHooks || []).forEach(f => f(user));
     // last member of a tree: remove the whole tree and its photos
     if (!db.users.some(u => u.treeId === user.treeId)) {
       db.memories.filter(m => m.treeId === user.treeId).forEach(removeMemory);
@@ -531,5 +545,6 @@ module.exports = function register(ctx) {
   });
 
   // exported for tests
+  Object.assign(ctx, { isBlocked, userById, connectionStatus, publicUser, settingsOf, canChat, visibleUsers, textSim, nameSim, saveImage, removeFile, UPLOADS, deleteHooks: [] });
   ctx.internals = { nameSim, textSim, yearOverlap, findDuplicates, mergePeople };
 };
