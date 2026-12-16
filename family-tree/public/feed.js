@@ -9,11 +9,29 @@ function renderSides() {
     h('button', { class: 'short', onclick: () => openProfile(me.id) }, avatar(me, 36), me.name),
     h('button', { class: 'short', onclick: () => showView('tree') }, h('span', { class: 'ic' }, '🌳'), t('nav_tree')),
     h('button', { class: 'short', onclick: () => showView('discover') }, h('span', { class: 'ic' }, '👥'), t('nav_find')),
+    h('button', { class: 'short', onclick: () => showView('events') }, h('span', { class: 'ic' }, '📅'), 'Family events'),
     h('button', { class: 'short', onclick: () => showView('messages') }, h('span', { class: 'ic' }, '💬'), t('nav_messages')),
     h('button', { class: 'short', onclick: () => showView('settings') }, h('span', { class: 'ic' }, '⚙️'), t('settings')));
   const R = $('feed-right');
-  Promise.all([api('GET', '/api/suggestions').catch(() => []), api('GET', '/api/tree-matches').catch(() => []), api('GET', '/api/chats').catch(() => [])]).then(([sug, trees, chats]) => {
+  Promise.all([api('GET', '/api/suggestions').catch(() => []), api('GET', '/api/tree-matches').catch(() => []), api('GET', '/api/chats').catch(() => []),
+    api('GET', '/api/birthdays').catch(() => []), api('GET', '/api/events').catch(() => []), api('GET', '/api/on-this-day').catch(() => [])])
+    .then(([sug, trees, chats, bdays, events, otd]) => {
     const cards = [];
+    if (bdays.length) cards.push(h('div', { class: 'card' }, h('b', {}, '🎂 Birthdays'),
+      ...bdays.slice(0, 5).map(b => h('div', { class: 'mini' }, h('span', {}, b.name + (b.turning ? ` (${b.turning})` : '')),
+        h('span', { class: 'when' }, b.inDays === 0 ? 'Today! 🎉' : b.inDays === 1 ? 'Tomorrow' : `in ${b.inDays} days`)))));
+    const upcoming = events.filter(e => !e.past).slice(0, 3);
+    cards.push(h('div', { class: 'card' }, h('b', {}, '📅 Family events'),
+      ...(upcoming.length ? upcoming.map(e => h('div', { class: 'mini', style: 'cursor:pointer', onclick: () => showView('events') }, h('span', {}, e.title), h('span', { class: 'when' }, e.date))) : [h('span', { class: 'muted' }, 'Nothing planned yet.')]),
+      h('button', { class: 'ghost-btn', onclick: () => showView('events') }, upcoming.length ? 'See all' : 'Plan an event')));
+    if (otd.length) cards.push(h('div', { class: 'card' }, h('b', {}, '🕰 On this day'),
+      ...otd.map(o => h('div', {}, h('small', { class: 'muted' }, `${o.yearsAgo} year${o.yearsAgo === 1 ? '' : 's'} ago · ${o.who}`), o.text && h('div', {}, o.text.slice(0, 140)), o.photo && h('img', { class: 'light-img', src: o.photo, alt: '' })))));
+    const unclaimed = people.filter(p => !p.claimed && !p.deathYear).slice(0, 4);
+    if (unclaimed.length) cards.push(h('div', { class: 'card' }, h('b', {}, '💌 Invite your relatives'), h('small', { class: 'muted' }, 'Send a link so they can join the tree.'),
+      ...unclaimed.map(p => h('div', { class: 'mini' }, h('span', {}, p.name), h('button', { class: 'wa ghost-btn', style: 'margin-inline-start:auto;background:#25d366;color:#04361a', onclick: async () => {
+        const r = await act(() => api('POST', `/api/people/${p.id}/invite`)); if (!r) return;
+        window.open('https://wa.me/?text=' + encodeURIComponent(inviteMessage(p, `${location.origin}/join/${r.token}`)), '_blank', 'noopener');
+      } }, 'WhatsApp')))));
     if (sug.length) cards.push(h('div', { class: 'card' }, h('b', {}, t('suggestions')),
       ...sug.slice(0, 4).map(s => h('div', { class: 'card item', style: 'box-shadow:none;padding:6px 0;margin:0' }, userLine(s.user), connectBox(s.user, s.kind === 'school' ? 'classmate' : 'neighbor', s.connection)))));
     if (trees.length) cards.push(h('div', { class: 'card' }, h('b', {}, t('relatives')),

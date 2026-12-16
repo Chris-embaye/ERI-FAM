@@ -30,6 +30,16 @@ Light/dark theme, top bar with search, **Home feed** (posts with photos, family 
 - **Download the tree as an image or print/PDF** from the tree toolbar.
 - **Global search** for people (family, plus discoverable members) and for people inside your tree.
 
+## Family life, growth & safety extras
+- **Birthdays** card (next 14 days, ages), **family events** with Going / Maybe / Can't go, and an **On this day** card for old posts and memories. Relatives can hide their own birthday.
+- **Memorial pages** for relatives who have passed away: candles, tributes, photos. Per-person **photo albums** in the tree panel.
+- **WhatsApp invites**: one tap on any relative sends a ready message with their join link (also *Share…* on phones).
+- **Installable app (PWA)** with offline shell and an *Install app* menu item (iOS: Share → Add to Home Screen).
+- **Live chat**: messages and alerts arrive instantly over a Server-Sent Events stream; browser/phone notifications show while the app is open in the background (*Settings → Turn on alerts*). True push when the app is fully closed needs Web Push with VAPID keys — not built yet.
+- **Privacy rules**: people with an account are the only ones who can edit their own details; families you might share relatives with see only a name and decade of birth.
+- **Backups**: `BACKUP_DIR=./backups node backup.js` or set `BACKUP_DIR` when starting the server for a daily automatic copy of `db.json` + photos (keeps the newest `BACKUP_KEEP`, default 14). To restore, stop the server and copy a backup folder's contents back into `DATA_DIR`.
+- **Terms & Privacy pages** (`/terms.html`, `/privacy.html`) — plain-language *templates*; fill in the bracketed items and have them legally reviewed before launch.
+
 ## Configuration
 | Env var | Default | Purpose |
 |---|---|---|
@@ -40,6 +50,8 @@ Light/dark theme, top bar with search, **Home feed** (posts with photos, family 
 | `BASE_URL` | request host | public URL used in verification / reset emails |
 | `MAIL_WEBHOOK_URL` | — | where outgoing emails are POSTed as `{to, subject, text}` |
 | `COOKIE_SECURE` | auto | `1` forces the `Secure` cookie flag (it's also set automatically when `X-Forwarded-Proto: https`) |
+| `BACKUP_DIR` | — | turns on daily automatic backups into this folder |
+| `BACKUP_KEEP` | 14 | how many backups to keep |
 | `TRUST_PROXY` | — | `1` to rate-limit by `X-Forwarded-For` behind a proxy |
 
 ## Deploy

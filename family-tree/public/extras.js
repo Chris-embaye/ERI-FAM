@@ -3,7 +3,7 @@
 // Relies on globals from app.js (h, api, act, $, me, people, selectedId, select, loadPeople, renderPanel, fit, avatar, ...).
 
 let curView = 'feed', activeChat = null, pollTimer = null, pendingSelect = null;
-const VIEWS = ['feed', 'tree', 'discover', 'messages', 'alerts', 'profile', 'settings'];
+const VIEWS = ['feed', 'tree', 'discover', 'messages', 'alerts', 'profile', 'settings', 'events', 'memorial'];
 
 function initExtras() {
   if (!initExtras.done) {
@@ -35,7 +35,14 @@ function initExtras() {
     let st = null;
     $('search').oninput = () => { clearTimeout(st); st = setTimeout(runGlobalSearch, 250); };
     $('search').onfocus = () => { if ($('search').value.trim().length >= 2) runGlobalSearch(); };
-    pollTimer = setInterval(poll, 8000);
+    $('m-events').onclick = () => { $('menu').classList.add('hidden'); showView('events'); };
+    $('ev-form').onsubmit = createEvent;
+    $('enable-alerts').onclick = enableAlerts;
+    $('m-install').onclick = installApp;
+    if (!installEvent && isIOS && !isStandalone()) $('m-install').classList.remove('hidden');
+    if (isStandalone()) $('m-install').classList.add('hidden');
+    startStream();
+    pollTimer = setInterval(poll, 30000); // fallback; live updates arrive over the stream
     setTheme(localStorage.getItem('theme') === 'dark');
   }
   renderChrome();
@@ -76,6 +83,7 @@ function showView(v, keep) {
   if (v === 'messages') loadChats();
   if (v === 'alerts') loadAlerts();
   if (v === 'settings') loadMe();
+  if (v === 'events') loadEvents();
   refreshSummary();
 }
 
@@ -158,8 +166,14 @@ async function importGedcom(e) {
 // ---------- memories ----------
 async function renderMemories(p, adding) {
   $('mem-box').classList.toggle('hidden', !!adding);
+  const acts = $('p-actions'); acts.replaceChildren();
   if (adding) return;
+  if (p.deathYear) acts.append(h('button', { onclick: () => openMemorial(p.id) }, '🕯 Memorial page'));
   const id = p.id;
+  api('GET', `/api/people/${id}/photos`).then(ph => {
+    if (selectedId !== id) return;
+    $('photo-grid').replaceChildren(...ph.map(x => h('img', { src: x.url, alt: x.caption || 'Photo', loading: 'lazy', onclick: () => openModal(h('img', { class: 'light-img', src: x.url, alt: '' }), h('p', { class: 'muted' }, `${x.author} · ${when(x.ts)}${x.caption ? ' — ' + x.caption : ''}`)) })));
+  }).catch(() => {});
   const list = await api('GET', `/api/people/${id}/memories`).catch(() => []);
   if (selectedId !== id) return;
   $('mem-error').textContent = '';
@@ -310,7 +324,7 @@ function reportUser(user) {
 // ---------- settings ----------
 async function loadMe() {
   const [s, hist, blocks] = await Promise.all([api('GET', '/api/settings'), api('GET', '/api/history'), api('GET', '/api/blocks')]);
-  $('s-disc').checked = s.discoverable; $('s-city').value = s.city || ''; $('s-bio').value = s.bio || ''; $('s-msg').textContent = '';
+  $('s-hidebd').checked = !!s.hideBirthday; $('s-disc').checked = s.discoverable; $('s-city').value = s.city || ''; $('s-bio').value = s.bio || ''; $('s-msg').textContent = '';
   $('h-list').replaceChildren(...(hist.length ? hist.map(x => h('div', { class: 'card item' },
     h('span', { class: 'tag' }, x.kind), h('div', { class: 'grow' }, x.name, h('small', {}, [x.city, years(x.fromYear, x.toYear)].filter(Boolean).join(' · '))),
     h('button', { class: 'ghost-btn', onclick: async () => { await act(() => api('DELETE', '/api/history/' + x.id)); loadMe(); } }, 'Remove')))
@@ -322,7 +336,7 @@ async function loadMe() {
 async function saveSettings(e) {
   e.preventDefault();
   await act(async () => {
-    await api('PUT', '/api/settings', { discoverable: $('s-disc').checked, city: $('s-city').value, bio: $('s-bio').value });
+    await api('PUT', '/api/settings', { discoverable: $('s-disc').checked, city: $('s-city').value, bio: $('s-bio').value, hideBirthday: $('s-hidebd').checked });
     $('s-msg').textContent = '✓ Saved';
   }, $('s-msg'));
 }
@@ -375,4 +389,100 @@ function startOnboarding() {
           h('button', { onclick: () => go(true) }, t('skip')), h('button', { onclick: () => go(false) }, i === steps.length - 1 ? t('finish') : t('next')))));
   };
   render();
+}
+
+// ---------- live updates, device alerts, install ----------
+let stream = null;
+function startStream() {
+  if (!window.EventSource || stream) return;
+  stream = new EventSource('/api/stream');
+  stream.onmessage = async ev => {
+    let d; try { d = JSON.parse(ev.data); } catch { return; }
+    const s = await refreshSummary();
+    if (d.type === 'message') {
+      if (curView === 'messages') { await loadChats(true); if (activeChat === d.from) await loadThread(true); }
+      if (document.hidden || activeChat !== d.from || curView !== 'messages') deviceNotify(`New message from ${d.name}`, 'Open Eri-Fam to reply');
+    } else if (d.type === 'notify' && curView === 'alerts') loadAlerts();
+    else if (d.type === 'notify' && document.hidden) deviceNotify('Eri-Fam', 'You have a new notification');
+  };
+}
+function deviceNotify(title, body) {
+  if (!('Notification' in window) || Notification.permission !== 'granted' || !document.hidden) return;
+  navigator.serviceWorker && navigator.serviceWorker.ready.then(r => r.showNotification(title, { body, icon: '/icons/icon-192.png', tag: 'erifam' })).catch(() => new Notification(title, { body }));
+}
+async function enableAlerts() {
+  if (!('Notification' in window)) return alert('This browser does not support alerts.');
+  const r = await Notification.requestPermission();
+  $('s-msg').textContent = r === 'granted' ? '✓ Alerts are on for this device while Eri-Fam is open in the background.' : 'Alerts are blocked — allow notifications for this site in your browser settings.';
+}
+async function installApp() {
+  $('menu').classList.add('hidden');
+  if (installEvent) { installEvent.prompt(); installEvent = null; $('m-install').classList.add('hidden'); }
+  else if (isIOS) alert('To install: tap the Share button in Safari, then “Add to Home Screen”.');
+}
+
+// ---------- events ----------
+async function loadEvents() {
+  $('ev-date').min = new Date().toISOString().slice(0, 10);
+  const list = await api('GET', '/api/events').catch(() => []);
+  $('ev-list').replaceChildren(...(list.length ? list.map(renderEvent) : [h('p', { class: 'muted' }, 'No events yet. Plan a reunion, wedding or remembrance gathering!')]));
+}
+function eventDateBox(date) {
+  const d = new Date(date + 'T00:00');
+  return h('div', { class: 'ev-date' }, h('small', {}, d.toLocaleString([], { month: 'short' })), h('div', { style: 'font-size:1.4rem' }, String(d.getDate())));
+}
+function renderEvent(e) {
+  const card = h('div', { class: 'card ev' + (e.past ? ' past' : '') });
+  const rsvp = h('div', { class: 'acts' });
+  const paint = () => {
+    rsvp.replaceChildren(...['yes', 'maybe', 'no'].map(s => h('button', { style: e.rsvp === s ? 'background:var(--pri);color:#fff' : '', onclick: async () => {
+      const r = await act(() => api('POST', `/api/events/${e.id}/rsvp`, { status: e.rsvp === s ? 'none' : s }));
+      if (r) { Object.assign(e, r); paint(); who.textContent = whoText(); }
+    } }, { yes: '✓ Going', maybe: '? Maybe', no: '✕ Can’t go' }[s])));
+  };
+  const whoText = () => `${e.going.length} going${e.maybe.length ? ` · ${e.maybe.length} maybe` : ''}${e.going.length ? ' — ' + e.going.slice(0, 6).join(', ') : ''}`;
+  const who = h('small', {}, whoText());
+  card.append(eventDateBox(e.date), h('div', { class: 'grow' },
+    h('b', {}, e.title), h('small', {}, [e.time, e.place && '📍 ' + e.place].filter(Boolean).join(' · ') || ' '),
+    e.description && h('div', {}, e.description), who, h('small', {}, `Created by ${e.author.name}`), rsvp,
+    e.mine && h('button', { class: 'ghost-btn', style: 'align-self:flex-start;margin-top:6px', onclick: async () => { if (confirm('Delete this event?')) { await act(() => api('DELETE', '/api/events/' + e.id)); card.remove(); } } }, t('delete'))));
+  paint();
+  return card;
+}
+async function createEvent(ev) {
+  ev.preventDefault();
+  const r = await act(() => api('POST', '/api/events', { title: $('ev-title').value, date: $('ev-date').value, time: $('ev-time').value, place: $('ev-place').value, description: $('ev-desc').value }), $('ev-error'));
+  if (r) { for (const id of ['ev-title', 'ev-date', 'ev-time', 'ev-place', 'ev-desc']) $(id).value = ''; $('ev-error').textContent = ''; loadEvents(); }
+}
+
+// ---------- memorial pages ----------
+async function openMemorial(personId) {
+  showView('memorial');
+  const body = $('memorial-body');
+  body.replaceChildren(h('p', { class: 'muted' }, '…'));
+  const r = await api('GET', `/api/people/${personId}/memorial`).catch(e => ({ error: e.message }));
+  if (r.error) { body.replaceChildren(h('div', { class: 'card' }, r.error)); return; }
+  const p = r.person;
+  const candle = h('button', { class: 'primary candle-btn' + (r.candled ? ' on' : '') }, '');
+  const count = h('div', { class: 'muted' });
+  const paint = () => { candle.textContent = r.candled ? '🕯 You lit a candle' : '🕯 Light a candle'; candle.classList.toggle('on', r.candled); count.textContent = `${r.candles} candle${r.candles === 1 ? '' : 's'} lit`; };
+  candle.onclick = async () => { const c = await act(() => api('POST', `/api/people/${p.id}/candle`)); if (c) { r.candles = c.candles; r.candled = c.candled; paint(); } };
+  const memForm = h('form', { class: 'card', onsubmit: async ev => {
+    ev.preventDefault();
+    const f = file.files[0];
+    const ok = await act(async () => api('POST', `/api/people/${p.id}/memories`, { text: txt.value, photo: f ? await shrinkImage(f) : undefined }), err);
+    if (ok) openMemorial(p.id);
+  } });
+  const txt = h('textarea', { rows: 3, placeholder: `Share a memory or tribute for ${p.name.split(' ')[0]}…` });
+  const file = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp' });
+  const err = h('div', { class: 'error' });
+  memForm.append(txt, file, err, h('button', { class: 'primary' }, 'Add tribute'));
+  body.replaceChildren(
+    h('div', { class: 'card memorial' }, h('div', { class: 'flame' }, '🕯'), h('h1', {}, p.name),
+      h('div', { class: 'years' }, `${p.birthYear || '?'} – ${p.deathYear}`), p.birthPlace && h('div', { class: 'muted' }, p.birthPlace),
+      p.notes && h('p', {}, p.notes), h('div', {}, candle), count),
+    h('h3', {}, 'Tributes & memories'), memForm,
+    ...(r.memories.length ? r.memories.map(m => h('div', { class: 'card mem' }, m.text, m.photo && h('img', { src: m.photo, alt: 'Memory photo', loading: 'lazy' }), h('small', {}, `${m.author} · ${when(m.ts)}`))) : [h('p', { class: 'muted' }, 'Be the first to share a memory.')]),
+    h('button', { class: 'ghost-btn', style: 'margin-top:12px', onclick: () => { pendingSelect = p.id; showView('tree'); } }, '← Back to the family tree'));
+  paint();
 }

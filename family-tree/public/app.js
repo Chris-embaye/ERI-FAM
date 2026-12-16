@@ -60,6 +60,7 @@ function renderAuthMode() {
   $('auth-submit').textContent = { login: t('login'), signup: inviteToken ? 'Join the family tree' : t('create'), forgot: t('send_reset'), reset: t('set_pw') }[m];
   $('auth-toggle').textContent = m === 'login' ? t('new_account') : t('back_login');
   $('auth-toggle').classList.toggle('hidden', m === 'reset' && false);
+  $('legal').classList.toggle('hidden', m !== 'signup');
   $('auth-error').textContent = ''; $('auth-info').textContent = '';
 }
 $('auth-toggle').onclick = e => { e.preventDefault(); authMode = authMode === 'login' ? 'signup' : 'login'; if (resetToken || verifyToken) history.replaceState(null, '', '/'); renderAuthMode(); };
@@ -318,9 +319,13 @@ function renderPanel() {
   $('pf-name').value = src.name; $('pf-gender').value = src.gender || '';
   $('pf-birth').value = src.birthYear || ''; $('pf-death').value = src.deathYear || '';
   $('pf-place').value = src.birthPlace || ''; $('pf-notes').value = src.notes || '';
-  $('pf-error').textContent = '';
+  $('pf-bmonth').value = src.birthMonth || ''; $('pf-bday').value = src.birthDay || '';
+  const readOnly = !adding && p.claimed && p.id !== me.personId; // people with accounts edit their own details
+  document.querySelectorAll('#person-form input,#person-form select,#person-form textarea,#pf-save').forEach(n => { n.disabled = readOnly; });
+  if (readOnly) $('pf-error').textContent = `${p.name} has an account — only they can edit these details.`;
+  if (!readOnly) $('pf-error').textContent = '';
   $('invite-box').classList.toggle('hidden', p.claimed || adding);
-  $('invite-link').classList.add('hidden');
+  $('invite-link').classList.add('hidden'); $('share-row').classList.add('hidden');
   $('invite-btn').textContent = '🔗 Invite to join the tree';
   $('delete-btn').classList.toggle('hidden', p.claimed || adding);
   if (adding) $('pf-name').focus();
@@ -331,7 +336,8 @@ document.querySelectorAll('[data-rel]').forEach(btn => btn.onclick = () => { mod
 $('pf-cancel').onclick = () => { mode = 'edit'; addRel = null; renderPanel(); };
 $('person-form').onsubmit = async e => {
   e.preventDefault();
-  const data = { name: $('pf-name').value, gender: $('pf-gender').value, birthYear: $('pf-birth').value, deathYear: $('pf-death').value, birthPlace: $('pf-place').value, notes: $('pf-notes').value };
+  const data = { name: $('pf-name').value, gender: $('pf-gender').value, birthYear: $('pf-birth').value, deathYear: $('pf-death').value, birthPlace: $('pf-place').value, notes: $('pf-notes').value,
+    birthMonth: $('pf-bmonth').value, birthDay: $('pf-bday').value };
   try {
     if (mode === 'add') {
       const created = await api('POST', '/api/people', { ...data, relation: addRel, anchorId: selectedId });
@@ -353,10 +359,23 @@ $('invite-btn').onclick = async () => {
   try {
     const { token } = await api('POST', `/api/people/${selectedId}/invite`);
     const link = `${location.origin}/join/${token}`;
-    const inp = $('invite-link'); inp.value = link; inp.classList.remove('hidden'); inp.select();
-    try { await navigator.clipboard.writeText(link); $('invite-btn').textContent = '✅ Link copied — send it to them'; } catch { /* clipboard not allowed */ }
+    const inp = $('invite-link'); inp.value = link; inp.classList.remove('hidden');
+    try { await navigator.clipboard.writeText(link); $('invite-btn').textContent = '✅ Link copied'; } catch { inp.select(); }
+    const p = people.find(x => x.id === selectedId), msg = inviteMessage(p, link);
+    $('share-row').classList.remove('hidden');
+    $('wa-btn').onclick = () => window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank', 'noopener');
+    $('share-btn').classList.toggle('hidden', !navigator.share);
+    $('share-btn').onclick = () => navigator.share({ title: 'Eri-Fam', text: msg, url: link }).catch(() => {});
   } catch (err) { $('pf-error').textContent = err.message; }
 };
+
+// birthday month/day pickers
+(function fillBirthdaySelects() {
+  const months = ['Month', 'January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  $('pf-bmonth').replaceChildren(...months.map((m, i) => h('option', { value: i || '' }, m)));
+  $('pf-bday').replaceChildren(h('option', { value: '' }, 'Day'), ...Array.from({ length: 31 }, (_, i) => h('option', { value: i + 1 }, String(i + 1))));
+})();
+const inviteMessage = (p, link) => `Hi${p ? ' ' + p.name.split(' ')[0] : ''}! I added you to our family tree on Eri-Fam 🌳 — see everyone and join here: ${link}`;
 
 window.addEventListener('resize', () => { if (!$('view-tree').classList.contains('hidden')) fit(); });
 // language picker on the sign-in screen
@@ -364,3 +383,10 @@ document.querySelectorAll('.lang-select').forEach(s => s.addEventListener('chang
 window.onLangChange = () => { if (!me) renderAuthMode(); else if (window.refreshAll) refreshAll(); };
 applyI18n();
 boot();
+
+// installable app (PWA) + offline shell
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+let installEvent = null;
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvent = e; if ($('m-install')) $('m-install').classList.remove('hidden'); });
+const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);

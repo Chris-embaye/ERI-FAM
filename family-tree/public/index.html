@@ -4,6 +4,11 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1877f2">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
 <title>Eri-Fam</title>
 <link rel="stylesheet" href="/style.css">
 </head>
@@ -31,6 +36,7 @@
         <div id="auth-info" class="ok-msg"></div>
         <button id="auth-submit" type="submit" class="primary big"></button>
       </form>
+      <p id="legal" class="muted legal hidden">By creating an account you agree to our <a href="/terms.html" target="_blank" rel="noopener">Terms</a> and <a href="/privacy.html" target="_blank" rel="noopener">Privacy Policy</a>.</p>
       <a href="#" id="forgot-link" data-i18n="forgot"></a>
       <hr>
       <button id="auth-toggle" class="green big"></button>
@@ -63,7 +69,9 @@
         <button id="m-settings" class="menu-row" data-i18n="settings"></button>
         <label class="menu-row">🌐 <span data-i18n="language"></span>
           <select class="lang-select" id="lang-sel"><option value="en">English</option><option value="ti">ትግርኛ</option><option value="ar">العربية</option></select></label>
+        <button id="m-events" class="menu-row">📅 Family events</button>
         <button id="theme-toggle" class="menu-row" data-i18n="dark"></button>
+        <button id="m-install" class="menu-row hidden">📲 Install app</button>
         <button id="m-export" class="menu-row" data-i18n="export_ged"></button>
         <button id="m-import" class="menu-row" data-i18n="import_ged"></button>
         <input type="file" id="import-file" accept=".ged,.txt,text/plain" class="hidden">
@@ -116,6 +124,7 @@
         <div id="p-meta" class="muted"></div>
         <div id="p-rel" class="rel-line hidden"></div>
         <div id="p-badge"></div>
+        <div id="p-actions" class="acts"></div>
 
         <div class="add-row">
           <b>Add a relative</b>
@@ -136,6 +145,7 @@
             <input id="pf-death" type="number" placeholder="Died">
           </div>
           <input id="pf-place" placeholder="Birthplace (city / town)">
+          <div class="row"><select id="pf-bmonth" aria-label="Birthday month"></select><select id="pf-bday" aria-label="Birthday day"></select></div>
           <textarea id="pf-notes" rows="3" placeholder="Notes or a short story"></textarea>
           <div id="pf-error" class="error"></div>
           <div class="row">
@@ -146,6 +156,7 @@
 
         <div id="mem-box">
           <b>Memories</b>
+          <div id="photo-grid" class="photo-grid"></div>
           <div id="mem-list" class="muted">No memories yet.</div>
           <form id="mem-form">
             <textarea id="mem-text" rows="2" placeholder="Share a story or memory…"></textarea>
@@ -158,6 +169,7 @@
         <div id="invite-box">
           <button class="ghost-btn" id="invite-btn">🔗 Invite to join the tree</button>
           <input id="invite-link" readonly class="hidden">
+          <div id="share-row" class="acts hidden"><button id="wa-btn" class="wa">💬 Send on WhatsApp</button><button id="share-btn">Share…</button></div>
         </div>
         <button class="danger" id="delete-btn">Delete person</button>
       </aside>
@@ -204,6 +216,23 @@
       <div id="a-notes" class="muted">Nothing new.</div>
     </div>
 
+    <!-- Events -->
+    <div class="page view hidden" id="view-events">
+      <h2>Family events</h2>
+      <form id="ev-form" class="card">
+        <input id="ev-title" placeholder="Event title (e.g. Family reunion)" required maxlength="120">
+        <div class="row"><input id="ev-date" type="date" required><input id="ev-time" type="time"></div>
+        <input id="ev-place" placeholder="Place (optional)" maxlength="150">
+        <textarea id="ev-desc" rows="2" placeholder="Details (optional)"></textarea>
+        <div id="ev-error" class="error"></div>
+        <button class="primary">Create event</button>
+      </form>
+      <div id="ev-list"></div>
+    </div>
+
+    <!-- Memorial -->
+    <div class="page view hidden" id="view-memorial"><div id="memorial-body"></div></div>
+
     <!-- Profile -->
     <div class="view hidden" id="view-profile"><div id="profile-body"></div></div>
 
@@ -214,6 +243,8 @@
         <label class="check"><input type="checkbox" id="s-disc"> Let people find me (name and city only)</label>
         <input id="s-city" placeholder="Your city (shown to people who find you)">
         <input id="s-bio" placeholder="Short line about you (optional)" maxlength="300">
+        <label class="check"><input type="checkbox" id="s-hidebd"> Hide my birthday from the family birthday list</label>
+        <button type="button" id="enable-alerts" class="ghost-btn">🔔 Turn on alerts on this device</button>
         <div id="s-msg" class="muted"></div>
         <button type="submit" class="primary" data-i18n="save"></button>
       </form>
@@ -233,6 +264,7 @@
       <div id="blocked" class="muted">No one blocked.</div>
       <h2>Account</h2>
       <button class="danger" id="del-account">Delete my account</button>
+      <p class="muted" style="margin-top:20px"><a href="/terms.html" target="_blank" rel="noopener">Terms</a> · <a href="/privacy.html" target="_blank" rel="noopener">Privacy Policy</a></p>
     </div>
   </main>
 

@@ -79,6 +79,7 @@ const yearOrNull = v => {
 const publicPerson = p => ({
   id: p.id, name: p.name, gender: p.gender, birthYear: p.birthYear, deathYear: p.deathYear,
   birthPlace: p.birthPlace, notes: p.notes, fatherId: p.fatherId, motherId: p.motherId,
+  birthMonth: p.birthMonth || null, birthDay: p.birthDay || null, candles: (p.candles || []).length,
   spouseId: p.spouseId, claimed: !!p.claimedBy,
 });
 function treePeople(treeId) { return db.people.filter(p => p.treeId === treeId); }
@@ -104,10 +105,12 @@ const routes = [];
 const route = (method, pattern, handler, auth = true, raw = false) =>
   routes.push({ method, re: new RegExp('^' + pattern.replace(/:(\w+)/g, '(?<$1>[^/]+)') + '$'), handler, auth, raw });
 function notify(userId, type, text, link) {
+  if (ctx.push) ctx.push(userId, { type: 'notify' });
   db.notifications.push({ id: uid(), userId, type, text, link: link || null, ts: Date.now(), read: false });
   save();
 }
-const DEFAULT_SETTINGS = () => ({ discoverable: false, city: '', bio: '' });
+const DEFAULT_SETTINGS = () => ({ discoverable: false, city: '', bio: '', hideBirthday: false });
+const intIn = (v, lo, hi) => { const n = parseInt(v, 10); return Number.isInteger(n) && n >= lo && n <= hi ? n : null; };
 
 route('POST', '/api/signup', async (req, res, { body }) => {
   const email = clean(body.email).toLowerCase();
@@ -186,6 +189,7 @@ route('POST', '/api/people', async (req, res, { user, body }) => {
   const p = { id: uid(), treeId: user.treeId, name, gender: clean(body.gender, 10),
     birthYear: yearOrNull(body.birthYear), deathYear: yearOrNull(body.deathYear),
     birthPlace: clean(body.birthPlace), notes: clean(body.notes, 1000),
+    birthMonth: intIn(body.birthMonth, 1, 12), birthDay: intIn(body.birthMonth, 1, 12) ? intIn(body.birthDay, 1, 31) : null, candles: [],
     fatherId: null, motherId: null, spouseId: null, claimedBy: null };
 
   if (body.relation) {
@@ -236,11 +240,13 @@ route('POST', '/api/people', async (req, res, { user, body }) => {
 route('PUT', '/api/people/:id', async (req, res, { user, body, params }) => {
   const p = findPerson(user, params.id);
   if (!p) return send(res, 404, { error: 'Not found.' });
+  if (p.claimedBy && p.claimedBy !== user.id) return send(res, 403, { error: `${p.name} has an account — only they can edit their own details.` });
   if ('name' in body) { const n = clean(body.name); if (!n) return send(res, 400, { error: 'Name is required.' }); p.name = n; }
   if ('gender' in body) p.gender = clean(body.gender, 10);
   if ('birthYear' in body) p.birthYear = yearOrNull(body.birthYear);
   if ('deathYear' in body) p.deathYear = yearOrNull(body.deathYear);
   if ('birthPlace' in body) p.birthPlace = clean(body.birthPlace);
+  if ('birthMonth' in body) { p.birthMonth = intIn(body.birthMonth, 1, 12); p.birthDay = p.birthMonth ? intIn(body.birthDay, 1, 31) : null; }
   if ('notes' in body) p.notes = clean(body.notes, 1000);
   save();
   send(res, 200, publicPerson(p));
@@ -280,9 +286,10 @@ const ctx = { route, send, db, save, uid, clean, yearOrNull, findPerson, isAnces
   DATA_DIR, DB_FILE, parseCookies, hashPw, checkPw };
 require('./social')(ctx);
 require('./extra')(ctx);
+require('./more')(ctx);
 
 // ---------- static files ----------
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon' };
+const MIME = { '.webmanifest': 'application/manifest+json', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon' };
 function serveStatic(req, res, pathname) {
   let rel = pathname === '/' ? '/index.html' : pathname;
   const file = path.normalize(path.join(PUBLIC, rel));
@@ -292,7 +299,7 @@ function serveStatic(req, res, pathname) {
       res.writeHead(200, { 'Content-Type': MIME['.html'] }); res.end(d);
     });
   }
-  res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream' });
+  res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': /sw\.js$/.test(file) ? 'no-cache' : 'public, max-age=300' });
   fs.createReadStream(file).pipe(res);
 }
 
@@ -337,5 +344,8 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-if (require.main === module) server.listen(PORT, () => console.log(`Eri-Fam family tree running at http://localhost:${PORT}`));
+if (require.main === module) {
+  server.listen(PORT, () => console.log(`Eri-Fam family tree running at http://localhost:${PORT}`));
+  if (process.env.BACKUP_DIR) require('./backup').schedule({ dataDir: DATA_DIR, backupDir: process.env.BACKUP_DIR, keep: Number(process.env.BACKUP_KEEP) || 14, flush: () => save() });
+}
 module.exports = server;

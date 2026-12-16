@@ -168,7 +168,7 @@ module.exports = function register(ctx) {
         if (!sameYear && !parentMatch) continue;
         const reason = parentMatch ? 'same name and a parent in common' : 'same name and birth year';
         if (!byTree.has(o.treeId)) byTree.set(o.treeId, []);
-        byTree.get(o.treeId).push({ mine: { name: m.name, birthYear: m.birthYear }, theirs: { name: o.name, birthYear: o.birthYear }, reason });
+        byTree.get(o.treeId).push({ mine: { name: m.name, birthYear: m.birthYear }, theirs: { name: o.name, birthDecade: o.birthYear ? Math.floor(o.birthYear / 10) * 10 : null }, reason });
       }
     }
     const out = [];
@@ -235,6 +235,7 @@ module.exports = function register(ctx) {
     }
     if ('city' in body) s.city = clean(body.city, 80);
     if ('bio' in body) s.bio = clean(body.bio, 300);
+    if ('hideBirthday' in body) s.hideBirthday = !!body.hideBirthday;
     save(); send(res, 200, s);
   });
 
@@ -404,6 +405,7 @@ module.exports = function register(ctx) {
     if (recent >= 30) return send(res, 429, { error: 'Slow down a little.' });
     const m = { id: uid(), from: user.id, to: params.uid, text, ts: Date.now(), read: false };
     db.messages.push(m); save();
+    if (ctx.push) ctx.push(params.uid, { type: 'message', from: user.id, name: user.name });
     send(res, 200, { id: m.id, mine: true, text, ts: m.ts });
   });
 
@@ -545,6 +547,6 @@ module.exports = function register(ctx) {
   });
 
   // exported for tests
-  Object.assign(ctx, { isBlocked, userById, connectionStatus, publicUser, settingsOf, canChat, visibleUsers, textSim, nameSim, saveImage, removeFile, UPLOADS, deleteHooks: [] });
+  Object.assign(ctx, { fmtMemory, isBlocked, userById, connectionStatus, publicUser, settingsOf, canChat, visibleUsers, textSim, nameSim, saveImage, removeFile, UPLOADS, deleteHooks: [] });
   ctx.internals = { nameSim, textSim, yearOverlap, findDuplicates, mergePeople };
 };
