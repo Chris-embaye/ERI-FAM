@@ -106,7 +106,7 @@ function renderPost(p) {
       h('div', { class: 'grow' }, h('b', { onclick: () => openProfile(p.author.id) }, p.author.name), h('small', { style: 'display:block' }, `${ago(p.ts)} · ${p.audience === 'friends' ? '👥' : '👪'}`)),
       p.mine && h('button', { class: 'ghost-btn', onclick: async () => { if (confirm('Delete this post?')) { await act(() => api('DELETE', '/api/posts/' + p.id)); root.remove(); } } }, '✕')),
     p.text && h('div', { class: 'post-text' }, p.text),
-    p.photo && h('img', { class: 'post-photo', src: p.photo, alt: 'Post photo', loading: 'lazy' }),
+    p.photo ? h('img', { class: 'post-photo', src: p.photo, alt: 'Post photo', loading: 'lazy' }) : '',
     h('div', { class: 'post-stats' }, stats, cmtCount),
     h('div', { class: 'post-actions' }, likeBtn, h('button', { onclick: () => input.focus() }, '💬 ' + t('comment'))),
     cmtBox, h('div', { class: 'comments' }, form));
