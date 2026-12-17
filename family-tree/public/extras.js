@@ -3,7 +3,7 @@
 // Relies on globals from app.js (h, api, act, $, me, people, selectedId, select, loadPeople, renderPanel, fit, avatar, ...).
 
 let curView = 'feed', activeChat = null, pollTimer = null, pendingSelect = null;
-const VIEWS = ['feed', 'tree', 'discover', 'messages', 'alerts', 'profile', 'settings', 'events', 'memorial'];
+const VIEWS = ['feed', 'tree', 'discover', 'messages', 'alerts', 'profile', 'settings', 'events', 'memorial', 'admin'];
 
 function initExtras() {
   if (!initExtras.done) {
@@ -44,6 +44,7 @@ function initExtras() {
     startStream();
     pollTimer = setInterval(poll, 30000); // fallback; live updates arrive over the stream
     setTheme(localStorage.getItem('theme') === 'dark');
+    if (window.initV4) initV4();
   }
   renderChrome();
   const flash = sessionStorage.getItem('flash');
@@ -138,7 +139,7 @@ async function openDuplicates() {
   if (!dups.length) { closeModal(); refreshSummary(); return; }
   const body = [h('h3', {}, 'Possible duplicates'), h('p', { class: 'muted' }, 'Merging combines two entries into one person and keeps all their relationships and memories.')];
   for (const d of dups) {
-    const done = async fn => { await act(fn); await loadPeople(); renderPanel(); openDuplicates(); refreshSummary(); };
+    const done = async fn => { const r = await act(fn); await loadPeople(); renderPanel(); openDuplicates(); refreshSummary(); if (r && r.undo) toast('The two entries were merged into one.', 'Undo', () => undoTrash(r.undo)); };
     body.push(h('div', { class: 'card', style: 'margin-bottom:10px' },
       h('div', { class: 'cmp' }, personCard(d.a), personCard(d.b)),
       h('div', { class: 'acts' },
@@ -229,15 +230,15 @@ async function runSearch() {
     const res = await api('GET', '/api/discover?' + qs);
     $('d-results').replaceChildren(...(res.length ? res.map(r => h('div', { class: 'card item' }, userLine(r.user),
       h('div', { class: 'grow' }, h('span', { class: 'tag' }, r.match.kind), r.match.name, h('small', {}, [r.match.city, years(r.match.fromYear, r.match.toYear)].filter(Boolean).join(' · '))),
-      connectBox(r.user, r.match.kind === 'school' ? 'classmate' : 'neighbor', r.connection)))
+      connectBox(r.user, r.match.kind === 'school' ? 'classmate' : r.match.kind === 'origin' ? 'friend' : 'neighbor', r.connection)))
       : [h('p', { class: 'muted' }, 'No one found. Try a broader year range or a shorter name — people also have to opt in to be found.')]));
   }, $('d-error'));
 }
 async function loadDiscover() {
   const [sug, trees] = await Promise.all([api('GET', '/api/suggestions').catch(() => []), api('GET', '/api/tree-matches').catch(() => [])]);
   $('d-suggest').replaceChildren(...(sug.length ? sug.map(s => h('div', { class: 'card item' }, userLine(s.user),
-    h('div', { class: 'grow' }, h('small', {}, `Also at ${s.theirs.name}`), h('small', {}, `${years(s.theirs.fromYear, s.theirs.toYear)}${s.overlapYears ? ` · ${s.overlapYears} years overlap` : ''}`)),
-    connectBox(s.user, s.kind === 'school' ? 'classmate' : 'neighbor', s.connection)))
+    h('div', { class: 'grow' }, h('small', {}, s.theirs.kind === 'origin' ? `From the same village: ${s.theirs.name}` : `Also at ${s.theirs.name}`), h('small', {}, s.theirs.kind === 'origin' ? [s.theirs.city].filter(Boolean).join(', ') : `${years(s.theirs.fromYear, s.theirs.toYear)}${s.overlapYears ? ` · ${s.overlapYears} years overlap` : ''}`)),
+    connectBox(s.user, s.kind === 'school' ? 'classmate' : s.theirs.kind === 'origin' ? 'friend' : 'neighbor', s.connection)))
     : [h('span', { class: 'muted' }, 'Add schools and places in Settings to get suggestions.')]));
   $('d-trees').replaceChildren(...(trees.length ? trees.map(tr => h('div', { class: 'card' },
     h('div', { class: 'card item', style: 'margin:0;box-shadow:none;padding:0' }, userLine(tr.user),
@@ -326,7 +327,8 @@ function reportUser(user, postId) {
 async function loadMe() {
   const [s, hist, blocks] = await Promise.all([api('GET', '/api/settings'), api('GET', '/api/history'), api('GET', '/api/blocks')]);
   window.mySettings = s;
-  $('s-hidebd').checked = !!s.hideBirthday; $('s-disc').checked = s.discoverable; $('s-city').value = s.city || ''; $('s-bio').value = s.bio || ''; $('s-msg').textContent = '';
+  $('s-hidebd').checked = !!s.hideBirthday; $('s-disc').checked = s.discoverable; $('s-city').value = s.city || ''; $('s-bio').value = s.bio || ''; $('s-village').value = s.village || ''; $('s-region').value = s.region || ''; $('s-msg').textContent = '';
+  if (window.loadV4Settings) loadV4Settings();
   $('h-list').replaceChildren(...(hist.length ? hist.map(x => h('div', { class: 'card item' },
     h('span', { class: 'tag' }, x.kind), h('div', { class: 'grow' }, x.name, h('small', {}, [x.city, years(x.fromYear, x.toYear)].filter(Boolean).join(' · '))),
     h('button', { class: 'ghost-btn', onclick: async () => { await act(() => api('DELETE', '/api/history/' + x.id)); loadMe(); } }, 'Remove')))
@@ -348,7 +350,8 @@ $('preview-me').onclick = () => {
 async function saveSettings(e) {
   e.preventDefault();
   await act(async () => {
-    await api('PUT', '/api/settings', { discoverable: $('s-disc').checked, city: $('s-city').value, bio: $('s-bio').value, hideBirthday: $('s-hidebd').checked });
+    await api('PUT', '/api/settings', { discoverable: $('s-disc').checked, city: $('s-city').value, bio: $('s-bio').value, hideBirthday: $('s-hidebd').checked, village: $('s-village').value, region: $('s-region').value });
+    if (window.saveV4Settings) await saveV4Settings();
     $('s-msg').textContent = 'Saved';
   }, $('s-msg'));
 }
@@ -458,7 +461,7 @@ async function loadEvents() {
 }
 function eventDateBox(date) {
   const d = new Date(date + 'T00:00');
-  return h('div', { class: 'ev-date' }, h('small', {}, fmtDate(d, { month: 'short' })), h('div', { style: 'font-size:1.4rem' }, String(d.getDate())));
+  return h('div', { class: 'ev-date' }, h('small', {}, fmtDate(d, { month: 'short' })), h('div', { style: 'font-size:1.4rem' }, String(calDay(d))));
 }
 function renderEvent(e) {
   const card = h('div', { class: 'card ev' + (e.past ? ' past' : '') });

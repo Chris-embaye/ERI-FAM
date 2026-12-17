@@ -10,7 +10,7 @@ const path = require('path');
 
 const DEFAULTS = () => ({ users: [], trees: [], people: [], sessions: {}, invites: {},
   history: [], connections: [], messages: [], notifications: [], memories: [],
-  mergeRequests: [], reports: [], blocks: [], dismissed: [], posts: [], tokens: [], events: [], pushSubs: [], vapid: null });
+  mergeRequests: [], reports: [], blocks: [], dismissed: [], posts: [], tokens: [], events: [], pushSubs: [], vapid: null, shares: [], trash: [] });
 
 function createFileStore(dataDir) {
   fs.mkdirSync(dataDir, { recursive: true });

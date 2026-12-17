@@ -101,3 +101,20 @@ Put it behind HTTPS (Caddy, nginx, Cloud Run, Fly.io…) and set `NODE_ENV=produ
 - Tigrinya and Arabic now cover every screen and message but are first drafts that need native-speaker review (see *Languages*). Emails (verification and password reset) are sent in the language each person chose, but that wording is also a first draft (`mailtext.js`).
 - No mobile-store app (the site is responsive and installable from the browser; it can be wrapped later).
 - Rate limiting is per-process and in-memory.
+
+## More features (v4)
+
+| Feature | Where | Notes |
+|---|---|---|
+| Village / region of origin | person form, Settings, Find People → "Village / region of origin" | Also used for "People you may know". Spelling variants ("Adi Keih" / "Adi Keyh") still match. |
+| Eritrean / Ethiopian calendar | Settings → Calendar for dates | Display only; dates are stored as normal calendar dates. Month names in English, Tigrinya and Arabic. Tested against known dates in `test-i18n.js`. |
+| View-only share link | Settings → Share your tree | `/s/<token>`, one link per tree, can be turned off at any time. Shows names and relationships only; living people show no dates, places, photos or notes. Not indexed by search engines. |
+| Undo | toast after deleting a person or merging duplicates, and Settings → Recently deleted | Kept 30 days, then removed (including photos) by a background purge. |
+| How are we connected? | person panel | Pick any two people in the tree. |
+| Photos in downloads | Download image / Print | Photos are embedded in the PNG and PDF. |
+| Account security | Settings → Login and security | Change password (signs out other devices), change email (must be verified again), list devices, log out everywhere else. |
+| Moderation | menu → Moderation | Only for the account whose email equals `ADMIN_EMAIL`. Review reports, delete a post, suspend or allow back in. A suspended account is signed out and cannot log in. |
+| Weekly email digest | Settings → weekly email | Birthdays, events and unread items for the coming week, in each person's language, with a one-click unsubscribe link. Only runs when `NODE_ENV=production` or `DIGEST=1` (set `DIGEST=0` to turn it off). Needs working email (`SMTP_URL`). |
+| Keyboard / screen reader | family tree | Tab into the tree, arrow keys move between relatives, Enter opens a person. Each person has a spoken label. |
+
+New environment variables: `ADMIN_EMAIL`, `DIGEST` (`1` to force the digest on, `0` to force it off), `BASE_URL` (used for links in emails).

@@ -19,7 +19,8 @@ function renderSides() {
     const cards = [];
     if (bdays.length) cards.push(h('div', { class: 'card' }, h('b', { class: 'card-title' }, ic('gift'), 'Birthdays'),
       ...bdays.slice(0, 5).map(b => h('div', { class: 'mini' }, h('span', {}, b.name + (b.turning ? ` (${b.turning})` : '')),
-        h('span', { class: 'when' }, b.inDays === 0 ? 'Today!' : b.inDays === 1 ? 'Tomorrow' : `in ${b.inDays} days`)))));
+        h('span', { class: 'when' }, b.inDays === 0 ? 'Today!' : b.inDays === 1 ? 'Tomorrow' : `in ${b.inDays} days`),
+        CAL === 'eritrean' && h('small', { class: 'cal-alt' }, fmtDate(Date.now() + b.inDays * 864e5, { month: 'short', day: 'numeric' }))))));
     const upcoming = events.filter(e => !e.past).slice(0, 3);
     cards.push(h('div', { class: 'card' }, h('b', { class: 'card-title' }, ic('calendar'), 'Family events'),
       ...(upcoming.length ? upcoming.map(e => h('div', { class: 'mini', style: 'cursor:pointer', onclick: () => showView('events') }, h('span', {}, e.title), h('span', { class: 'when' }, e.date))) : [h('span', { class: 'muted' }, 'Nothing planned yet.')]),

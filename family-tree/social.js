@@ -92,24 +92,25 @@ module.exports = function register(ctx) {
     if (R.claimedBy) [K, R] = [R, K]; // the person with an account always survives
     if (K.spouseId === R.id || R.spouseId === K.id) return { error: 'Spouses cannot be the same person.' };
     if (related(treeId, K.id, R.id)) return { error: 'One is an ancestor of the other, so they cannot be the same person.' };
-    for (const f of ['gender', 'birthYear', 'deathYear', 'birthPlace', 'fatherId', 'motherId', 'spouseId', 'photo']) if (!K[f] && R[f]) K[f] = R[f];
-    if (R.photo && R.photo !== K.photo) removeFile(R.photo);
+    // everything we change is written down so the merge can be undone for 30 days
+    const undo = { removed: JSON.parse(JSON.stringify(R)), keepId: K.id, filled: [], notes: K.notes, spouse: K.spouseId || null, refs: [], spouseLinked: null, memories: [], invites: [] };
+    for (const f of ['gender', 'birthYear', 'deathYear', 'birthPlace', 'village', 'region', 'fatherId', 'motherId', 'spouseId', 'photo']) if (!K[f] && R[f]) { undo.filled.push([f, K[f] == null ? null : K[f]]); K[f] = R[f]; }
     if (R.notes && R.notes !== K.notes) K.notes = clean([K.notes, R.notes].filter(Boolean).join('\n'), 1000);
     for (const p of treePeople(treeId)) {
-      if (p.fatherId === R.id) p.fatherId = K.id;
-      if (p.motherId === R.id) p.motherId = K.id;
-      if (p.spouseId === R.id) p.spouseId = K.id;
+      if (p.fatherId === R.id) { p.fatherId = K.id; undo.refs.push([p.id, 'fatherId']); }
+      if (p.motherId === R.id) { p.motherId = K.id; undo.refs.push([p.id, 'motherId']); }
+      if (p.spouseId === R.id) { p.spouseId = K.id; undo.refs.push([p.id, 'spouseId']); }
     }
     if (K.spouseId === K.id) K.spouseId = null;
     const sp = K.spouseId && db.people.find(p => p.id === K.spouseId);
-    if (sp && !sp.spouseId) sp.spouseId = K.id;
-    db.memories.forEach(m => { if (m.personId === R.id) m.personId = K.id; });
+    if (sp && !sp.spouseId) { sp.spouseId = K.id; undo.spouseLinked = sp.id; }
+    db.memories.forEach(m => { if (m.personId === R.id) { m.personId = K.id; undo.memories.push(m.id); } });
     for (const [t, inv] of Object.entries(db.invites)) {
-      if (inv.personId === R.id) { if (K.claimedBy) delete db.invites[t]; else inv.personId = K.id; }
+      if (inv.personId === R.id) { undo.invites.push([t, { ...inv }]); if (K.claimedBy) delete db.invites[t]; else inv.personId = K.id; }
     }
     db.people = db.people.filter(p => p !== R);
     save();
-    return { ok: true, person: K };
+    return { ok: true, person: K, undo };
   }
 
   function mergeTrees(keepTreeId, dropTreeId) {
@@ -134,7 +135,8 @@ module.exports = function register(ctx) {
   route('POST', '/api/people/merge', async (req, res, { user, body }) => {
     const r = mergePeople(user.treeId, body.keepId, body.removeId);
     if (r.error) return send(res, 400, r);
-    send(res, 200, publicPerson(r.person));
+    const trashId = ctx.trash ? ctx.trash.add({ treeId: user.treeId, by: user.id, kind: 'merge', label: r.undo.removed.name, data: r.undo }) : null;
+    send(res, 200, { ...publicPerson(r.person), undo: trashId });
   });
 
   // People in OTHER trees (whose owner opted in to be discoverable) that look like my relatives.
@@ -236,6 +238,8 @@ module.exports = function register(ctx) {
     if ('city' in body) s.city = clean(body.city, 80);
     if ('bio' in body) s.bio = clean(body.bio, 300);
     if ('hideBirthday' in body) s.hideBirthday = !!body.hideBirthday;
+    if ('village' in body) s.village = clean(body.village, 80);
+    if ('region' in body) s.region = clean(body.region, 80);
     save(); send(res, 200, s);
   });
 
@@ -269,6 +273,17 @@ module.exports = function register(ctx) {
   route('GET', '/api/discover', async (req, res, { user, query }) => {
     const kind = query.get('kind') === 'place' ? 'place' : query.get('kind') === 'school' ? 'school' : null;
     const q = clean(query.get('q')), city = clean(query.get('city'));
+    if (query.get('kind') === 'origin') { // people from the same village or region
+      if (!q) return send(res, 400, { error: 'Enter a village or region to search.' });
+      const out = [];
+      for (const u of visibleUsers(user)) {
+        const s = settingsOf(u), vs = s.village ? textSim(s.village, q) : 0, rs = s.region ? textSim(s.region, q) : 0, sc = Math.max(vs, rs);
+        if (sc < 0.6) continue;
+        if (city && textSim(s.city, city) < 0.6) continue;
+        out.push({ user: publicUser(u), match: { kind: 'origin', name: [s.village, s.region].filter(Boolean).join(', '), city: s.city }, score: Math.round(sc * 100) / 100, connection: connectionStatus(user.id, u.id) });
+      }
+      return send(res, 200, out.sort((a, b) => b.score - a.score).slice(0, 30));
+    }
     const from = yearOrNull(query.get('from')), to = yearOrNull(query.get('to'));
     if (!q && !city) return send(res, 400, { error: 'Enter a school, neighborhood or city to search.' });
     const results = [];
@@ -309,6 +324,12 @@ module.exports = function register(ctx) {
         if (ov === 0) continue;
         const score = ns + (ov == null ? 0 : Math.min(ov, 10) / 10);
         if (!best || score > best.score) best = { score, mine: m, theirs: h, ov };
+      }
+      const mine0 = settingsOf(user), theirs0 = settingsOf(u); // same village of origin
+      if (!best && mine0.village && theirs0.village && textSim(mine0.village, theirs0.village) >= 0.75) {
+        out.push({ user: publicUser(u), kind: 'place', theirs: { kind: 'origin', name: theirs0.village, city: theirs0.region }, mine: { kind: 'origin', name: mine0.village, city: mine0.region },
+          overlapYears: null, score: 1.5, connection: st });
+        continue;
       }
       if (best) out.push({ user: publicUser(u), kind: best.mine.kind, theirs: histLabel(best.theirs), mine: histLabel(best.mine),
         overlapYears: best.ov, score: best.score, connection: st });

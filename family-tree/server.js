@@ -38,12 +38,13 @@ function currentUser(req) {
   const t = parseCookies(req).sid;
   const s = t && db.sessions[t];
   if (!s || s.exp < Date.now()) return null;
-  return db.users.find(u => u.id === s.userId) || null;
+  const u = db.users.find(x => x.id === s.userId) || null;
+  return u && !u.suspended ? u : null;
 }
 const isHttps = req => process.env.COOKIE_SECURE === '1' || (req.headers['x-forwarded-proto'] || '').split(',')[0].trim() === 'https';
 function startSession(req, res, userId) {
   const sid = crypto.randomBytes(24).toString('hex');
-  db.sessions[sid] = { userId, exp: Date.now() + 30 * 864e5 };
+  db.sessions[sid] = { userId, exp: Date.now() + 30 * 864e5, created: Date.now(), ua: String(req.headers['user-agent'] || '').slice(0, 160) };
   res.setHeader('Set-Cookie', `sid=${sid}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${30 * 86400}${isHttps(req) ? '; Secure' : ''}`);
   save();
 }
@@ -67,7 +68,7 @@ const yearOrNull = v => {
 };
 const publicPerson = p => ({
   id: p.id, name: p.name, gender: p.gender, birthYear: p.birthYear, deathYear: p.deathYear,
-  birthPlace: p.birthPlace, notes: p.notes, fatherId: p.fatherId, motherId: p.motherId,
+  birthPlace: p.birthPlace, village: p.village || '', region: p.region || '', notes: p.notes, fatherId: p.fatherId, motherId: p.motherId,
   birthMonth: p.birthMonth || null, birthDay: p.birthDay || null, candles: (p.candles || []).length,
   spouseId: p.spouseId, claimed: !!p.claimedBy, photo: personPhoto(p),
 });
@@ -104,7 +105,7 @@ function notify(userId, type, text, link) {
   db.notifications.push({ id: uid(), userId, type, text, link: link || null, ts: Date.now(), read: false });
   save();
 }
-const DEFAULT_SETTINGS = () => ({ discoverable: false, city: '', bio: '', hideBirthday: false });
+const DEFAULT_SETTINGS = () => ({ discoverable: false, city: '', bio: '', hideBirthday: false, village: '', region: '' });
 const intIn = (v, lo, hi) => { const n = parseInt(v, 10); return Number.isInteger(n) && n >= lo && n <= hi ? n : null; };
 
 route('POST', '/api/signup', async (req, res, { body }) => {
@@ -148,6 +149,7 @@ route('POST', '/api/signup', async (req, res, { body }) => {
 route('POST', '/api/login', async (req, res, { body }) => {
   const user = db.users.find(u => u.email === clean(body.email).toLowerCase());
   if (!user || !checkPw(String(body.password || ''), user.pass)) return send(res, 401, { error: 'Wrong email or password.' });
+  if (user.suspended) return send(res, 403, { error: 'This account is suspended.' });
   startSession(req, res, user.id);
   send(res, 200, { ok: true });
 }, false);
@@ -169,7 +171,8 @@ route('POST', '/api/onboarded', async (req, res, { user }) => { user.onboarded =
 route('GET', '/api/me', async (req, res, { user }) => {
   send(res, 200, { id: user.id, name: user.name, email: user.email, personId: user.personId, settings: user.settings,
     verified: user.verified !== false, onboarded: user.onboarded !== false, avatar: user.avatar ? '/api/avatars/' + user.avatar : null,
-    cover: user.cover ? '/api/avatars/' + user.cover : null, lang: user.lang || 'en', invited: !!user.invitedAt });
+    cover: user.cover ? '/api/avatars/' + user.cover : null, lang: user.lang || 'en', invited: !!user.invitedAt,
+    admin: !!(ctx.isAdmin && ctx.isAdmin(user)), digest: user.digest !== false });
 });
 
 route('GET', '/api/invite-info/:token', async (req, res, { params }) => {
@@ -190,7 +193,7 @@ route('POST', '/api/people', async (req, res, { user, body }) => {
   if (!name) return send(res, 400, { error: 'Name is required.' });
   const p = { id: uid(), treeId: user.treeId, name, gender: clean(body.gender, 10),
     birthYear: yearOrNull(body.birthYear), deathYear: yearOrNull(body.deathYear),
-    birthPlace: clean(body.birthPlace), notes: clean(body.notes, 1000),
+    birthPlace: clean(body.birthPlace), village: clean(body.village, 80), region: clean(body.region, 80), notes: clean(body.notes, 1000),
     birthMonth: intIn(body.birthMonth, 1, 12), birthDay: intIn(body.birthMonth, 1, 12) ? intIn(body.birthDay, 1, 31) : null, candles: [],
     fatherId: null, motherId: null, spouseId: null, claimedBy: null };
 
@@ -248,6 +251,8 @@ route('PUT', '/api/people/:id', async (req, res, { user, body, params }) => {
   if ('birthYear' in body) p.birthYear = yearOrNull(body.birthYear);
   if ('deathYear' in body) p.deathYear = yearOrNull(body.deathYear);
   if ('birthPlace' in body) p.birthPlace = clean(body.birthPlace);
+  if ('village' in body) p.village = clean(body.village, 80);
+  if ('region' in body) p.region = clean(body.region, 80);
   if ('birthMonth' in body) { p.birthMonth = intIn(body.birthMonth, 1, 12); p.birthDay = p.birthMonth ? intIn(body.birthDay, 1, 31) : null; }
   if ('notes' in body) p.notes = clean(body.notes, 1000);
   save();
@@ -258,8 +263,9 @@ route('DELETE', '/api/people/:id', async (req, res, { user, params }) => {
   const p = findPerson(user, params.id);
   if (!p) return send(res, 404, { error: 'Not found.' });
   if (p.claimedBy) return send(res, 400, { error: 'This person has an account and cannot be deleted.' });
-  if (ctx.dropMemories) ctx.dropMemories(p.id);
-  if (p.photo && ctx.removeFile) ctx.removeFile(p.photo);
+  // kept for 30 days so it can be undone (files are only deleted when the trash is emptied)
+  const undo = ctx.trash ? ctx.trash.snapshotPerson(p) : null;
+  if (!undo) { if (ctx.dropMemories) ctx.dropMemories(p.id); if (p.photo && ctx.removeFile) ctx.removeFile(p.photo); }
   db.people = db.people.filter(x => x.id !== p.id);
   db.people.forEach(x => {
     if (x.fatherId === p.id) x.fatherId = null;
@@ -267,8 +273,10 @@ route('DELETE', '/api/people/:id', async (req, res, { user, params }) => {
     if (x.spouseId === p.id) x.spouseId = null;
   });
   Object.keys(db.invites).forEach(k => { if (db.invites[k].personId === p.id) delete db.invites[k]; });
+  let trashId = null;
+  if (undo) trashId = ctx.trash.add({ treeId: user.treeId, by: user.id, kind: 'person', label: p.name, data: undo });
   save();
-  send(res, 200, { ok: true });
+  send(res, 200, { ok: true, undo: trashId });
 });
 
 route('POST', '/api/people/:id/invite', async (req, res, { user, params }) => {
@@ -292,6 +300,7 @@ require('./social')(ctx);
 require('./extra')(ctx);
 require('./more')(ctx);
 require('./webpush').register(ctx);
+require('./v4')(ctx);
 
 // ---------- static files ----------
 const MIME = { '.webmanifest': 'application/manifest+json', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8' };
@@ -301,7 +310,9 @@ function serveStatic(req, res, pathname) {
   if (!file.startsWith(PUBLIC + path.sep) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
     // single-page app fallback (e.g. /join/<token>)
     return fs.readFile(path.join(PUBLIC, 'index.html'), (e, d) => {
-      res.writeHead(200, { 'Content-Type': MIME['.html'] }); res.end(d);
+      // links that carry a secret (/s/<token> share links, /unsubscribe/…) must never be indexed or leak through the referrer
+      const secret = /^\/(s|unsubscribe|reset|join)\//.test(pathname);
+      res.writeHead(200, { 'Content-Type': MIME['.html'], ...(secret ? { 'X-Robots-Tag': 'noindex, nofollow', 'Referrer-Policy': 'no-referrer' } : {}) }); res.end(d);
     });
   }
   res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': /sw\.js$/.test(file) ? 'no-cache' : 'public, max-age=300' });
@@ -353,6 +364,7 @@ process.on('unhandledRejection', e => console.error('unhandled error:', e && e.m
 if (require.main === module) {
   ready.then(() => {
     server.listen(PORT, () => console.log(`Eri-Fam family tree running at http://localhost:${PORT} (storage: ${store.kind === 'pg' ? 'PostgreSQL' : 'files in ' + DATA_DIR})`));
+    ctx.startTimers && ctx.startTimers();
     if (process.env.BACKUP_DIR) {
       if (store.kind === 'file') require('./backup').schedule({ dataDir: DATA_DIR, backupDir: process.env.BACKUP_DIR, keep: Number(process.env.BACKUP_KEEP) || 14, flush: () => save() });
       else console.log('BACKUP_DIR is ignored with PostgreSQL — use pg_dump or your provider\'s managed backups.');

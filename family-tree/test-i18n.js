@@ -7,8 +7,8 @@ const read = f => fs.readFileSync(__dirname + '/public/' + f, 'utf8');
 const sandbox = { localStorage: { getItem: () => null, setItem() {} }, navigator: { language: 'en' }, console };
 vm.createContext(sandbox);
 vm.runInContext(read('i18n.js') + '\n' + read('phrases.js') + '\n' + read('translate.js') +
-  '\nthis.__api = { setLang(l) { LANG = l; TR_EXACT = null; }, trString, PHRASES, PATTERNS };', sandbox);
-const { setLang, trString, PHRASES, PATTERNS } = sandbox.__api;
+  '\nthis.__api = { setLang(l) { LANG = l; TR_EXACT = null; }, trString, PHRASES, PATTERNS, toEthiopic, setCal, fmtDate };', sandbox);
+const { setLang, trString, PHRASES, PATTERNS, toEthiopic, setCal, fmtDate } = sandbox.__api;
 const tr = (l, s) => { setLang(l); return trString(s); };
 
 // 1. hygiene
@@ -59,7 +59,7 @@ for (const x of ['Your 3rd cousin', 'Your 11th cousin, 2× removed', 'Your 2×gr
 
 // 4. every message the server can send has a translation
 const msgs = new Map();
-for (const f of ['server.js', 'social.js', 'extra.js', 'more.js']) {
+for (const f of ['server.js', 'social.js', 'extra.js', 'more.js', 'v4.js']) {
   const src = fs.readFileSync(__dirname + '/' + f, 'utf8');
   // `${cond ? 'a' : 'b'}` becomes both real messages; any other ${...} is a name/number
   const expand = s => {
@@ -82,4 +82,26 @@ for (const [m, f] of msgs) {
   for (const l of ['ar', 'ti']) if (!tr(l, m)) { missing.push(`${l}: [${f}] ${m}`); }
 }
 assert.deepStrictEqual(missing, [], 'server messages without translation:\n  ' + missing.join('\n  '));
+// Eritrean / Ethiopian calendar conversion
+{
+  const E = (y, m, d) => JSON.stringify(toEthiopic(y, m, d));
+  assert.strictEqual(E(2024, 9, 11), '{"year":2017,"month":1,"day":1}', 'Meskerem 1, 2017 = 11 Sep 2024');
+  assert.strictEqual(E(2023, 9, 12), '{"year":2016,"month":1,"day":1}', 'Meskerem 1, 2016 = 12 Sep 2023 (after a leap year)');
+  assert.strictEqual(E(2023, 9, 11), '{"year":2015,"month":13,"day":6}', 'Pagume has 6 days in a leap year');
+  assert.strictEqual(E(2024, 1, 7), '{"year":2016,"month":4,"day":28}', '7 Jan 2024 = Tahsas 28, 2016');
+  assert.strictEqual(E(2000, 1, 1), '{"year":1992,"month":4,"day":22}');
+  // every day of a 4-year span maps to a valid, strictly increasing Ethiopian date
+  let prev = null;
+  for (let t = Date.UTC(2023, 8, 1); t < Date.UTC(2027, 8, 30); t += 864e5) {
+    const d = new Date(t), e = toEthiopic(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate());
+    assert.ok(e.month >= 1 && e.month <= 13 && e.day >= 1 && e.day <= (e.month === 13 ? 6 : 30), JSON.stringify(e));
+    const key = e.year * 400 + e.month * 31 + e.day;
+    if (prev !== null) assert.ok(key > prev, 'dates keep increasing'); prev = key;
+  }
+  setCal('eritrean'); setLang('en');
+  assert.strictEqual(fmtDate(new Date(2024, 8, 11), { month: 'short', day: 'numeric', year: 'numeric' }), 'Meskerem 1, 2017');
+  setLang('ti'); assert.strictEqual(fmtDate(new Date(2024, 8, 11), { month: 'short', day: 'numeric' }), 'መስከረም 1');
+  setCal('gregorian'); setLang('en');
+  console.log('calendar tests ok');
+}
 console.log(`✅ i18n tests passed (${PHRASES.length} phrases, ${PATTERNS.length} patterns, ${msgs.size} server messages checked)`);

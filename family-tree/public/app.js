@@ -51,6 +51,24 @@ const path = location.pathname;
 const inviteToken = (path.match(/^\/join\/([a-f0-9]+)/) || [])[1] || null;
 const resetToken = (path.match(/^\/reset\/([a-f0-9]+)/) || [])[1] || null;
 const verifyToken = (path.match(/^\/verify\/([a-f0-9]+)/) || [])[1] || null;
+const shareToken = (path.match(/^\/s\/([a-f0-9]{32})/) || [])[1] || null;
+const unsubToken = (path.match(/^\/unsubscribe\/([a-f0-9]+)/) || [])[1] || null;
+let shareMode = false;
+
+// a small message at the bottom of the screen, optionally with one action button (used for "Undo")
+function toast(text, actionLabel, onAction) {
+  let box = document.getElementById('toast');
+  if (!box) { box = h('div', { id: 'toast', role: 'status', 'aria-live': 'polite' }); document.body.append(box); }
+  clearTimeout(box._t);
+  box.replaceChildren(h('span', {}, text), ...(actionLabel ? [h('button', { type: 'button', onclick: async () => { box.classList.remove('show'); await onAction(); } }, actionLabel)] : []));
+  box.classList.add('show');
+  box._t = setTimeout(() => box.classList.remove('show'), actionLabel ? 12000 : 4000);
+}
+// put back something that was deleted or merged (within 30 days)
+async function undoTrash(id) {
+  try { const r = await api('POST', `/api/trash/${id}/restore`); await loadPeople(); if (r.personId) select(r.personId); toast('Restored.'); if (window.refreshSummary) refreshSummary(); }
+  catch (e) { toast(e.message); }
+}
 
 // ---------- auth ----------
 let authMode = inviteToken ? 'signup' : resetToken ? 'reset' : 'login'; // login | signup | forgot | reset
@@ -98,7 +116,26 @@ $('auth-form').onsubmit = async e => {
 $('logout').onclick = async () => { if (typeof dropPush === 'function') await dropPush(); await api('POST', '/api/logout'); location.href = '/'; };
 
 // ---------- boot ----------
+async function bootShared() {
+  shareMode = true; document.body.classList.add('share-mode');
+  let data;
+  try { data = await api('GET', '/api/shared/' + shareToken); } catch (e) {
+    $('app').classList.add('hidden'); $('auth').classList.remove('hidden'); $('auth-form').classList.add('hidden');
+    $('invite-note').textContent = e.message; $('invite-note').classList.remove('hidden'); applyI18n(); return;
+  }
+  me = { id: null, personId: null, name: '' }; people = data.people;
+  $('auth').classList.add('hidden'); $('app').classList.remove('hidden');
+  document.querySelectorAll('#main > .view').forEach(v => v.classList.toggle('hidden', v.id !== 'view-tree'));
+  $('share-who').textContent = data.sharedBy;
+  applyI18n(); draw(); fit();
+}
 async function boot() {
+  if (shareToken) return bootShared();
+  if (unsubToken) {
+    const ok = await api('POST', '/api/unsubscribe', { token: unsubToken }).then(() => true, () => false);
+    history.replaceState(null, '', '/');
+    sessionStorage.setItem('flash', ok ? 'You will no longer get the weekly email.' : 'That unsubscribe link is not valid.');
+  }
   if (verifyToken) {
     const ok = await api('POST', '/api/verify', { token: verifyToken }).then(() => true, () => false);
     history.replaceState(null, '', '/');
@@ -245,9 +282,15 @@ function draw() {
       links.appendChild(el('path', { class: 'link', d: `M${px},${py} V${my} H${c.x} V${cy}` }));
     }
   }
+  svg.setAttribute('role', 'group'); svg.setAttribute('aria-label', 'Family tree');
+  nodeEls = new Map();
   for (const p of vis) {
     const c = pos.get(p.id);
-    const g = el('g', { class: 'node' + (p.gender === 'female' ? ' female' : '') + (p.id === selectedId ? ' sel' : '') + (p.id === me.personId ? ' me' : ''), transform: `translate(${c.x - NW / 2},${c.y - NH / 2})` });
+    const yrs0 = [p.birthYear || '', p.deathYear ? '– ' + p.deathYear : ''].join(' ').trim();
+    const g = el('g', { class: 'node' + (p.gender === 'female' ? ' female' : '') + (p.id === selectedId ? ' sel' : '') + (p.id === me.personId ? ' me' : ''), transform: `translate(${c.x - NW / 2},${c.y - NH / 2})`,
+      tabindex: 0, role: 'button', 'aria-label': [p.name, yrs0, p.id === me.personId ? t('you') : ''].filter(Boolean).join(', ') });
+    nodeEls.set(p.id, g);
+    g.addEventListener('keydown', ev => nodeKey(ev, p, vis, pos));
     g.appendChild(el('rect', { width: NW, height: NH }));
     g.appendChild(el('rect', { class: 'accent', x: 14, y: 0, width: NW - 28, height: 3, rx: 1.5 }));
     const hue = [...p.name].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) % 360, 7);
@@ -261,7 +304,7 @@ function draw() {
     // the years are wrapped in a bidi isolate so "1925 – 2001" keeps its order inside right-to-left text
     g.appendChild(el('text', { class: 'sub', x: (44 + NW) / 2, y: 41 }, (p.id === me.personId ? t('you') + (yrs ? ' · ' : '') : '') + (yrs ? '\u2066' + yrs + '\u2069' : '')));
     g.addEventListener('click', ev => { ev.stopPropagation(); select(p.id); });
-    const kids = descendantCount(p.id);
+    const kids = shareMode ? 0 : descendantCount(p.id);
     if (kids) { // expand / collapse the branch below this person
       const off = collapsed.has(p.id), tg = el('g', { class: 'toggle' + (off ? ' off' : ''), transform: `translate(${NW / 2},${NH})` });
       tg.appendChild(el('title', {}, off ? 'Show branch' : 'Hide branch'));
@@ -274,12 +317,27 @@ function draw() {
   }
   svg._pos = pos;
   applyView();
+  if (refocus) { refocus = false; const n = nodeEls.get(selectedId); if (n) n.focus({ preventScroll: true }); }
+}
+// keyboard: Tab to reach the tree, arrows move between relatives, Enter / Space opens a person
+let nodeEls = new Map(), refocus = false;
+function nodeKey(ev, p, vis, pos) {
+  const go = id => { const n = id && nodeEls.get(id); if (n) { ev.preventDefault(); n.focus(); const c = pos.get(id), W = $('canvas').clientWidth, H = $('canvas').clientHeight; const sx = view.x + c.x * view.k, sy = view.y + c.y * view.k; if (sx < 60 || sx > W - 60 || sy < 60 || sy > H - 60) focusPerson(id); } };
+  const me0 = pos.get(p.id);
+  if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); if (!shareMode) { refocus = true; select(p.id); } }
+  else if (ev.key === 'ArrowUp') go([p.fatherId, p.motherId].find(id => id && pos.has(id)));
+  else if (ev.key === 'ArrowDown') { const k = vis.filter(x => (x.fatherId === p.id || x.motherId === p.id) && pos.has(x.id)).sort((a, b) => pos.get(a.id).x - pos.get(b.id).x)[0]; go(k && k.id); }
+  else if (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') {
+    const dir = ev.key === 'ArrowLeft' ? -1 : 1, rtl = document.documentElement.dir === 'rtl';
+    const row = vis.filter(x => pos.get(x.id) && pos.get(x.id).y === me0.y && (pos.get(x.id).x - me0.x) * dir * (rtl ? 1 : 1) > 0).sort((a, b) => Math.abs(pos.get(a.id).x - me0.x) - Math.abs(pos.get(b.id).x - me0.x));
+    go(row[0] && row[0].id);
+  }
 }
 function applyView() { const r = $('root'); if (r) r.setAttribute('transform', `translate(${view.x},${view.y}) scale(${view.k})`); positionQuick(); }
 // the little "+ Parent / + Spouse / + Child / + Sibling" bar that follows the selected person
 function positionQuick() {
   const q = $('quick'), pos = $('svg')._pos, c = pos && selectedId && pos.get(selectedId);
-  if (!c || mode === 'add' || !me) return q.classList.add('hidden');
+  if (!c || mode === 'add' || !me || shareMode) return q.classList.add('hidden');
   q.classList.remove('hidden');
   const W = $('canvas').clientWidth, w = q.offsetWidth || 300;
   q.style.left = Math.max(8, Math.min(W - w - 8, view.x + c.x * view.k - w / 2)) + 'px';
@@ -321,9 +379,17 @@ function fit() {
 }
 $('fit').onclick = fit;
 
-// standalone SVG (explicit colours) for image download / printing
-function treeSvgString() {
+// standalone SVG (explicit colours, photos embedded) for image download / printing
+const toDataUrl = async url => {
+  try {
+    const r = await fetch(url); if (!r.ok) return null;
+    const b = await r.blob();
+    return await new Promise(res => { const f = new FileReader(); f.onload = () => res(f.result); f.onerror = () => res(null); f.readAsDataURL(b); });
+  } catch { return null; }
+};
+async function treeSvgString() {
   const vis = visiblePeople(), { pos, byId } = layout(vis);
+  const photos = new Map(await Promise.all(vis.filter(p => p.photo).map(async p => [p.id, await toDataUrl(p.photo)])));
   const xs = [...pos.values()].map(p => p.x), ys = [...pos.values()].map(p => p.y);
   const pad = 30, minX = Math.min(...xs) - NW / 2 - pad, minY = Math.min(...ys) - NH / 2 - pad;
   const W = Math.max(...xs) + NW / 2 + pad - minX, H = Math.max(...ys) + NH / 2 + pad - minY + 24;
@@ -331,34 +397,45 @@ function treeSvgString() {
   let out = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="${minX} ${minY} ${W} ${H}" font-family="system-ui,Arial,sans-serif"><rect x="${minX}" y="${minY}" width="${W}" height="${H}" fill="#fff"/>`;
   for (const p of vis) {
     const c = pos.get(p.id);
-    if (p.spouseId && byId.has(p.spouseId) && p.id < p.spouseId) { const s = pos.get(p.spouseId); out += `<line x1="${Math.min(c.x, s.x) + NW / 2}" x2="${Math.max(c.x, s.x) - NW / 2}" y1="${c.y}" y2="${c.y}" stroke="#B5547A" stroke-width="2"/>`; }
+    if (p.spouseId && byId.has(p.spouseId) && p.id < p.spouseId) { const s = pos.get(p.spouseId); if (s.y === c.y) out += `<line x1="${Math.min(c.x, s.x) + NW / 2}" x2="${Math.max(c.x, s.x) - NW / 2}" y1="${c.y}" y2="${c.y}" stroke="#B5547A" stroke-width="2"/>`; }
     const parents = [p.fatherId, p.motherId].filter(id => id && pos.has(id)).map(id => pos.get(id));
     if (parents.length) { const px = parents.reduce((a, b) => a + b.x, 0) / parents.length, py = parents[0].y + NH / 2, cy = c.y - NH / 2, my = (py + cy) / 2; out += `<path d="M${px},${py} V${my} H${c.x} V${cy}" stroke="#8a8d91" stroke-width="1.5" fill="none"/>`; }
   }
+  let n = 0;
   for (const p of vis) {
-    const c = pos.get(p.id), yrs = [p.birthYear || '', p.deathYear ? '– ' + p.deathYear : ''].join(' ').trim();
-    out += `<rect x="${c.x - NW / 2}" y="${c.y - NH / 2}" width="${NW}" height="${NH}" rx="10" fill="#fff" stroke="${p.gender === 'female' ? '#B5547A' : '#0B6E5B'}" stroke-width="1.5"/>`
-      + `<text x="${c.x}" y="${c.y - 4}" text-anchor="middle" font-size="13" fill="#0F1F2E">${esc(shortName(p.name))}</text>`
-      + `<text x="${c.x}" y="${c.y + 14}" text-anchor="middle" font-size="11" fill="#5B6B7B">${esc(yrs)}</text>`;
+    const c = pos.get(p.id), yrs = [p.birthYear || '', p.deathYear ? '– ' + p.deathYear : ''].join(' ').trim(), col = p.gender === 'female' ? '#B5547A' : '#0B6E5B';
+    const left = c.x - NW / 2, top = c.y - NH / 2, ax = left + 28, ay = c.y;
+    out += `<rect x="${left}" y="${top}" width="${NW}" height="${NH}" rx="10" fill="#fff" stroke="#D5DCE3" stroke-width="1.5"/><rect x="${left + 14}" y="${top}" width="${NW - 28}" height="3" rx="1.5" fill="${col}"/>`;
+    const img = photos.get(p.id);
+    if (img) { const id = 'cp' + (n++); out += `<clipPath id="${id}"><circle cx="${ax}" cy="${ay}" r="16"/></clipPath><image href="${img}" x="${ax - 16}" y="${ay - 16}" width="32" height="32" preserveAspectRatio="xMidYMid slice" clip-path="url(#${id})"/>`; }
+    else {
+      const hue = [...p.name].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) % 360, 7);
+      out += `<circle cx="${ax}" cy="${ay}" r="16" fill="hsl(${hue} 55% 45%)"/><text x="${ax}" y="${ay + 5}" text-anchor="middle" font-size="14" font-weight="600" fill="#fff">${esc([...p.name.trim()][0].toUpperCase())}</text>`;
+    }
+    const tx = left + (44 + NW) / 2;
+    out += `<text x="${tx}" y="${top + 22}" text-anchor="middle" font-size="13" font-weight="600" fill="#0F1F2E">${esc(shortName(p.name))}</text>`
+      + `<text x="${tx}" y="${top + 41}" text-anchor="middle" font-size="11" fill="#5B6B7B">${esc(yrs)}</text>`;
   }
   return out + `<text x="${minX + W - 12}" y="${minY + H - 10}" text-anchor="end" font-size="10" fill="#8a8d91">Eri-Fam family tree</text></svg>`;
 }
-$('dl-img').onclick = () => {
+$('dl-img').onclick = async () => {
   if (!people.length) return;
-  const svg = treeSvgString();
+  const btn = $('dl-img'); btn.disabled = true;
+  const svg = await treeSvgString();
   const img = new Image();
   img.onload = () => {
     const k = 2, c = document.createElement('canvas');
     c.width = img.width * k; c.height = img.height * k;
     const g = c.getContext('2d'); g.scale(k, k); g.drawImage(img, 0, 0);
-    c.toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'family-tree.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); });
+    c.toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'family-tree.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); btn.disabled = false; });
   };
+  img.onerror = () => { btn.disabled = false; };
   img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
 };
-$('print-tree').onclick = () => {
+$('print-tree').onclick = async () => {
   if (!people.length) return;
-  const pa = $('print-area');
-  pa.replaceChildren(); pa.insertAdjacentHTML('afterbegin', treeSvgString()); // our own generated SVG, text escaped
+  const pa = $('print-area'), svg = await treeSvgString();
+  pa.replaceChildren(); pa.insertAdjacentHTML('afterbegin', svg); // our own generated SVG, text escaped, photos are data: URLs
   const s = pa.firstChild; s.removeAttribute('width'); s.removeAttribute('height'); s.style.width = '100%'; s.style.height = '100%';
   window.print();
 };
@@ -383,14 +460,14 @@ cv.addEventListener('wheel', e => {
 
 // ---------- side panel ----------
 let panelFor = null;
-function select(id) { selectedId = id; mode = 'edit'; addRel = null; draw(); renderPanel(); }
+function select(id) { if (shareMode) return; selectedId = id; mode = 'edit'; addRel = null; draw(); renderPanel(); }
 function renderPanel() {
   const p = people.find(x => x.id === selectedId);
   $('panel').classList.toggle('hidden', !p);
   if (!p) return;
   if (panelFor !== p.id) { $('panel').scrollTop = 0; panelFor = p.id; }
   $('p-title').textContent = p.name;
-  $('p-meta').textContent = [p.birthYear && t('born_l') + ' ' + p.birthYear, p.deathYear && t('died_l') + ' ' + p.deathYear, p.birthPlace].filter(Boolean).join(' · ');
+  $('p-meta').textContent = [p.birthYear && t('born_l') + ' ' + p.birthYear, p.deathYear && t('died_l') + ' ' + p.deathYear, p.birthPlace, [p.village, p.region].filter(Boolean).join(', ')].filter(Boolean).join(' · ');
   const badge = $('p-badge'); badge.replaceChildren();
   badge.append(h('span', { class: 'badge' + (p.claimed ? ' on' : '') }, p.id === me.personId ? 'This is you' : p.claimed ? 'Has an account' : 'No account yet'));
   // picture: people with their own account use their profile photo; for everyone else you can add one
@@ -419,14 +496,16 @@ function renderPanel() {
     }).catch(() => {});
   }
 
+  renderCompare(p);
   const adding = mode === 'add';
   $('form-title').textContent = adding ? `Add a ${addRel} for ${p.name}` : 'Edit details';
   $('pf-cancel').classList.toggle('hidden', !adding);
   $('pf-save').textContent = adding ? 'Add to tree' : t('save');
-  const src = adding ? { name: '', gender: addRel === 'spouse' ? (p.gender === 'female' ? 'male' : p.gender === 'male' ? 'female' : '') : '', birthYear: '', deathYear: '', birthPlace: '', notes: '' } : p;
+  const src = adding ? { name: '', gender: addRel === 'spouse' ? (p.gender === 'female' ? 'male' : p.gender === 'male' ? 'female' : '') : '', birthYear: '', deathYear: '', birthPlace: '', village: '', region: '', notes: '' } : p;
   $('pf-name').value = src.name; $('pf-gender').value = src.gender || '';
   $('pf-birth').value = src.birthYear || ''; $('pf-death').value = src.deathYear || '';
   $('pf-place').value = src.birthPlace || ''; $('pf-notes').value = src.notes || '';
+  $('pf-village').value = src.village || ''; $('pf-region').value = src.region || '';
   $('pf-bmonth').value = src.birthMonth || ''; $('pf-bday').value = src.birthDay || '';
   const readOnly = !adding && p.claimed && p.id !== me.personId; // people with accounts edit their own details
   document.querySelectorAll('#person-form input,#person-form select,#person-form textarea,#pf-save').forEach(n => { n.disabled = readOnly; });
@@ -440,12 +519,31 @@ function renderPanel() {
   if (window.renderMemories) renderMemories(p, adding);
   positionQuick();
 }
+// "How are we connected?" — pick anyone in the tree and see how they relate to the selected person
+function renderCompare(p) {
+  const box = $('p-compare'); box.replaceChildren();
+  const others = people.filter(x => x.id !== p.id);
+  if (!others.length || mode === 'add') return box.classList.add('hidden');
+  box.classList.remove('hidden');
+  const sel = h('select', { 'aria-label': 'Compare with…' }, h('option', { value: '' }, 'How are we connected? Pick someone…'), ...others.map(x => h('option', { value: x.id }, x.name)));
+  const out = h('div', { class: 'cmp-out', 'aria-live': 'polite' });
+  sel.onchange = async () => {
+    out.textContent = ''; if (!sel.value) return;
+    const q = people.find(x => x.id === sel.value);
+    try {
+      const r = await api('GET', `/api/relationship?a=${p.id}&b=${q.id}`);
+      out.textContent = r.kind === 'none' || !r.label ? `${q.name} and ${p.name} are not related in this tree.`
+        : r.kind === 'inlaw' ? `${q.name} is related to ${p.name} by marriage.` : `${q.name} is ${p.name}’s ${r.label}.`;
+    } catch (e) { out.textContent = e.message; }
+  };
+  box.append(sel, out);
+}
 $('panel-close').onclick = () => { selectedId = null; draw(); renderPanel(); };
 document.querySelectorAll('[data-rel]').forEach(btn => btn.onclick = () => { mode = 'add'; addRel = btn.dataset.rel; renderPanel(); });
 $('pf-cancel').onclick = () => { mode = 'edit'; addRel = null; renderPanel(); };
 $('person-form').onsubmit = async e => {
   e.preventDefault();
-  const data = { name: $('pf-name').value, gender: $('pf-gender').value, birthYear: $('pf-birth').value, deathYear: $('pf-death').value, birthPlace: $('pf-place').value, notes: $('pf-notes').value,
+  const data = { name: $('pf-name').value, gender: $('pf-gender').value, birthYear: $('pf-birth').value, deathYear: $('pf-death').value, birthPlace: $('pf-place').value, village: $('pf-village').value, region: $('pf-region').value, notes: $('pf-notes').value,
     birthMonth: $('pf-bmonth').value, birthDay: $('pf-bday').value };
   try {
     if (mode === 'add') {
@@ -461,8 +559,10 @@ $('person-form').onsubmit = async e => {
 $('delete-btn').onclick = async () => {
   const p = people.find(x => x.id === selectedId);
   if (!p || !confirm(`Delete ${p.name} from the tree?`)) return;
-  try { await api('DELETE', '/api/people/' + p.id); selectedId = me.personId; await loadPeople(); select(me.personId); }
-  catch (err) { $('pf-error').textContent = err.message; }
+  try {
+    const r = await api('DELETE', '/api/people/' + p.id); selectedId = me.personId; await loadPeople(); select(me.personId);
+    if (r.undo) toast(`${p.name} was removed from the tree.`, 'Undo', () => undoTrash(r.undo));
+  } catch (err) { $('pf-error').textContent = err.message; }
 };
 $('invite-btn').onclick = async () => {
   try {

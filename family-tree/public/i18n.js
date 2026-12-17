@@ -82,8 +82,32 @@ function setLang(l) {
 
 // Dates: Arabic uses the browser's formatter; browsers can't format Tigrinya dates, so we build them from month names.
 const TI_MONTHS = ['ጥሪ', 'ለካቲት', 'መጋቢት', 'ሚያዝያ', 'ግንቦት', 'ሰነ', 'ሓምለ', 'ነሓሰ', 'መስከረም', 'ጥቅምቲ', 'ሕዳር', 'ታሕሳስ'];
+// ----- Eritrean / Ethiopian calendar (13 months: 12 of 30 days + Pagume of 5 or 6 days) -----
+const ETH_MONTHS = {
+  en: ['Meskerem', 'Tikimt', 'Hidar', 'Tahsas', 'Tir', 'Yekatit', 'Megabit', 'Miazia', 'Ginbot', 'Sene', 'Hamle', 'Nehase', 'Pagume'],
+  ti: ['መስከረም', 'ጥቅምቲ', 'ሕዳር', 'ታሕሳስ', 'ጥሪ', 'ለካቲት', 'መጋቢት', 'ሚያዝያ', 'ግንቦት', 'ሰነ', 'ሓምለ', 'ነሓሰ', 'ጳጉሜን'],
+  ar: ['مسكرم', 'تكمت', 'هدار', 'تحساس', 'تر', 'يكاتيت', 'مجابيت', 'مياز يا', 'جنبوت', 'سني', 'حمل', 'نهسي', 'باجمي'],
+};
+ETH_MONTHS.ar[7] = 'ميازيا';
+const _div = (a, b) => Math.floor(a / b), _mod = (a, b) => a - b * Math.floor(a / b);
+// year, month (1–13), day of a Gregorian calendar date (only the calendar day matters, not the time)
+function toEthiopic(y, m, d) {
+  const a = _div(14 - m, 12), yy = y + 4800 - a, mm = m + 12 * a - 3;
+  const jdn = d + _div(153 * mm + 2, 5) + 365 * yy + _div(yy, 4) - _div(yy, 100) + _div(yy, 400) - 32045;
+  const r = _mod(jdn - 1723856, 1461), n = _mod(r, 365) + 365 * _div(r, 1460);
+  return { year: 4 * _div(jdn - 1723856, 1461) + _div(r, 365) - _div(r, 1460), month: _div(n, 30) + 1, day: _mod(n, 30) + 1 };
+}
+let CAL = localStorage.getItem('cal') === 'eritrean' ? 'eritrean' : 'gregorian';
+function setCal(c) { CAL = c === 'eritrean' ? 'eritrean' : 'gregorian'; localStorage.setItem('cal', CAL); }
+const calDay = ts => { const d = new Date(ts); return CAL === 'eritrean' ? toEthiopic(d.getFullYear(), d.getMonth() + 1, d.getDate()).day : d.getDate(); };
+
 function fmtDate(ts, o) {
   const d = new Date(ts);
+  if (CAL === 'eritrean' && (o.month || o.day || o.year)) {
+    const e = toEthiopic(d.getFullYear(), d.getMonth() + 1, d.getDate()), L = ETH_MONTHS[LANG] || ETH_MONTHS.en, p = n => String(n).padStart(2, '0');
+    const date = [o.month ? L[e.month - 1] : '', o.day ? e.day + (o.year ? ',' : '') : '', o.year ? e.year : ''].filter(Boolean).join(' ');
+    return o.hour ? date + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()) : date;
+  }
   if (LANG !== 'ti') return d.toLocaleString(LANG === 'ar' ? 'ar' : [], o);
   const p = n => String(n).padStart(2, '0');
   return [o.month ? TI_MONTHS[d.getMonth()] : '', o.day ? d.getDate() + (o.year ? ',' : '') : '', o.year ? d.getFullYear() : '', o.hour ? `${p(d.getHours())}:${p(d.getMinutes())}` : ''].filter(Boolean).join(' ');

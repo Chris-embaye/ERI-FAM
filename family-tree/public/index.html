@@ -116,6 +116,7 @@
         <label class="menu-row"><svg class="i" aria-hidden="true"><use href="#i-globe"/></svg><span data-i18n="language"></span>
           <select class="lang-select" id="lang-sel"><option value="en">English</option><option value="ti">ትግርኛ</option><option value="ar">العربية</option></select></label>
         <button id="m-events" class="menu-row"><svg class="i" aria-hidden="true"><use href="#i-calendar"/></svg><span>Family events</span></button>
+        <button id="m-admin" class="menu-row hidden"><svg class="i" aria-hidden="true"><use href="#i-flag"/></svg><span>Moderation</span></button>
         <button id="theme-toggle" class="menu-row"></button>
         <button id="m-install" class="menu-row hidden"><svg class="i" aria-hidden="true"><use href="#i-download"/></svg><span>Install app</span></button>
         <button id="m-export" class="menu-row"><svg class="i" aria-hidden="true"><use href="#i-download"/></svg><span data-i18n="export_ged"></span></button>
@@ -128,6 +129,7 @@
   <div id="verify-bar" class="bar warn hidden"><svg class="i" aria-hidden="true"><use href="#i-alert"/></svg><span data-i18n="verify_banner"></span> <button id="resend" data-i18n="resend"></button></div>
   <div id="dup-bar" class="bar warn hidden"><svg class="i" aria-hidden="true"><use href="#i-alert"/></svg><span id="dup-text"></span> <button id="dup-review">Review</button></div>
 
+  <div id="share-bar" class="bar share-only"><svg class="i" aria-hidden="true"><use href="#i-eye"/></svg><span>Viewing a shared family tree from <b id="share-who"></b>.</span> <a href="/">Join Eri-Fam</a></div>
   <main id="main">
     <!-- Home feed -->
     <div class="view" id="view-feed">
@@ -173,6 +175,7 @@
         <h2 id="p-title"></h2>
         <div id="p-meta" class="muted"></div>
         <div id="p-rel" class="rel-line hidden"></div>
+        <div id="p-compare" class="compare hidden"></div>
         <div id="p-badge"></div>
         <div id="p-photo" class="p-photo"></div>
         <div id="p-actions" class="acts"></div>
@@ -196,6 +199,8 @@
             <input id="pf-death" type="number" placeholder="Died">
           </div>
           <input id="pf-place" placeholder="Birthplace (city / town)">
+          <div class="row"><input id="pf-village" placeholder="Village" maxlength="80" autocomplete="off"><input id="pf-region" list="zobas" placeholder="Region (zoba)" maxlength="80" autocomplete="off"></div>
+          <datalist id="zobas"><option value="Maekel"><option value="Debub"><option value="Anseba"><option value="Gash-Barka"><option value="Northern Red Sea"><option value="Southern Red Sea"></datalist>
           <div class="row"><select id="pf-bmonth" aria-label="Birthday month"></select><select id="pf-bday" aria-label="Birthday day"></select></div>
           <textarea id="pf-notes" rows="3" placeholder="Notes or a short story"></textarea>
           <div id="pf-error" class="error"></div>
@@ -232,7 +237,7 @@
       <p class="muted">Search by school or neighborhood and the years you were there. Only people who chose “let people find me” appear, and you only ever see their name and city.</p>
       <form id="disc-form" class="card">
         <div class="row">
-          <select id="d-kind"><option value="school">School</option><option value="place">Neighborhood / town</option></select>
+          <select id="d-kind"><option value="school">School</option><option value="place">Neighborhood / town</option><option value="origin">Village / region of origin</option></select>
           <input id="d-q" placeholder="School or neighborhood name">
           <input id="d-city" placeholder="City (optional)">
         </div>
@@ -282,6 +287,7 @@
     </div>
 
     <!-- Memorial -->
+    <div class="page view hidden" id="view-admin"><h2>Moderation</h2><div id="admin-body"></div></div>
     <div class="page view hidden" id="view-memorial"><div id="memorial-body"></div></div>
 
     <!-- Profile -->
@@ -294,12 +300,17 @@
         <label class="check"><input type="checkbox" id="s-disc"> Let people find me (name and city only)</label>
         <input id="s-city" placeholder="Your city (shown to people who find you)">
         <input id="s-bio" placeholder="Short line about you (optional)" maxlength="300">
+        <div class="row"><input id="s-village" placeholder="Village you or your family come from" maxlength="80"><input id="s-region" list="zobas" placeholder="Region (zoba)" maxlength="80"></div>
         <label class="check"><input type="checkbox" id="s-hidebd"> Hide my birthday from the family birthday list</label>
+        <label class="check"><input type="checkbox" id="s-digest"> Send me a weekly email with birthdays and events</label>
+        <label class="field-l">Calendar for dates <select id="s-cal"><option value="gregorian">Gregorian</option><option value="eritrean">Eritrean / Ethiopian</option></select></label>
         <button type="button" id="preview-me" class="ghost-btn"><svg class="i" aria-hidden="true"><use href="#i-eye"/></svg><span>Preview how others see me</span></button>
         <button type="button" id="enable-alerts" class="ghost-btn"><svg class="i" aria-hidden="true"><use href="#i-bell"/></svg><span>Turn on alerts on this device</span></button>
         <div id="s-msg" class="muted"></div>
         <button type="submit" class="primary" data-i18n="save"></button>
       </form>
+      <h2>Share your tree</h2>
+      <div class="card" id="share-card"></div>
       <h2>Where you've been</h2>
       <p class="muted">Add schools and neighborhoods with years. These are used to match you with people from your past.</p>
       <form id="hist-form" class="card">
@@ -314,6 +325,10 @@
       <div id="h-list"></div>
       <h2>Blocked people</h2>
       <div id="blocked" class="muted">No one blocked.</div>
+      <h2>Recently deleted</h2>
+      <div id="trash-list" class="muted">Nothing deleted recently.</div>
+      <h2>Login and security</h2>
+      <div class="card" id="security-card"></div>
       <h2>Account</h2>
       <button class="danger" id="del-account">Delete my account</button>
       <p class="muted" style="margin-top:20px"><a href="/terms.html" target="_blank" rel="noopener">Terms</a> · <a href="/privacy.html" target="_blank" rel="noopener">Privacy Policy</a></p>
@@ -330,5 +345,6 @@
 <script src="/app.js"></script>
 <script src="/extras.js"></script>
 <script src="/feed.js"></script>
+<script src="/v4.js"></script>
 </body>
 </html>
