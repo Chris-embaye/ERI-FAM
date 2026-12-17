@@ -9,6 +9,107 @@ module.exports = function register(ctx) {
   const userById = id => db.users.find(u => u.id === id);
 
   // ======================================================================
+  // Editing the tree by drag and drop: connect, disconnect, undo
+  // ======================================================================
+  const treeIds = user => new Set(treePeople(user.treeId).map(p => p.id));
+  const ancestorsOf = id => {
+    const out = new Set(), stack = [id];
+    while (stack.length) {
+      const cur = stack.pop(), p = db.people.find(x => x.id === cur);
+      if (!p) continue;
+      for (const pid of [p.fatherId, p.motherId]) if (pid && !out.has(pid)) { out.add(pid); stack.push(pid); }
+    }
+    return out;
+  };
+  const snapshot = list => list.map(p => ({ id: p.id, fatherId: p.fatherId || null, motherId: p.motherId || null, spouseId: p.spouseId || null }));
+  // people with their own account keep control of their own entry
+  const lockedFor = (user, list) => list.find(p => p.claimedBy && p.claimedBy !== user.id);
+  const denyLocked = (res, p) => send(res, 403, { error: `${p.name} has an account — only they can edit their own details.` });
+
+  // "A becomes <relation> of B" — drag A onto B
+  route('POST', '/api/links', async (req, res, { user, body }) => {
+    const A = findPerson(user, body.personId), B = findPerson(user, body.targetId);
+    if (!A || !B) return send(res, 404, { error: 'Not found.' });
+    if (A.id === B.id) return send(res, 400, { error: 'Pick two different people.' });
+    const rel = body.relation, touched = [A, B];
+    const cycle = () => send(res, 400, { error: 'That would make someone their own ancestor.' });
+    const slotFor = (person, other) => (person.gender === 'female' ? 'motherId' : person.gender === 'male' ? 'fatherId' : (other.fatherId && other.fatherId !== person.id ? 'motherId' : 'fatherId'));
+    const slotName = s => (s === 'motherId' ? 'mother' : 'father');
+    let before;
+    if (rel === 'parent') {
+      if (ancestorsOf(A.id).has(B.id)) return cycle();
+      const slot = slotFor(A, B);
+      if (B[slot] && B[slot] !== A.id) return send(res, 400, { error: `${B.name} already has a ${slot === 'motherId' ? 'mother' : 'father'}.` });
+      if (lockedFor(user, [B])) return denyLocked(res, B);
+      before = snapshot(touched.concat(db.people.filter(x => x.id === (slot === 'motherId' ? B.fatherId : B.motherId))));
+      if (!A.gender) A.gender = slot === 'motherId' ? 'female' : 'male';
+      B[slot] = A.id;
+      const other = db.people.find(x => x.id === (slot === 'motherId' ? B.fatherId : B.motherId));
+      if (other && !other.spouseId && !A.spouseId && other.id !== A.id) { other.spouseId = A.id; A.spouseId = other.id; }
+    } else if (rel === 'child') {
+      if (ancestorsOf(B.id).has(A.id)) return cycle();
+      const slot = slotFor(B, A);
+      if (A[slot] && A[slot] !== B.id) return send(res, 400, { error: `${A.name} already has a ${slot === 'motherId' ? 'mother' : 'father'}.` });
+      if (lockedFor(user, [A])) return denyLocked(res, A);
+      before = snapshot(touched);
+      if (!B.gender) B.gender = slot === 'motherId' ? 'female' : 'male';
+      A[slot] = B.id;
+      const other = slot === 'motherId' ? 'fatherId' : 'motherId';
+      if (B.spouseId && !A[other]) A[other] = B.spouseId;
+    } else if (rel === 'spouse') {
+      for (const x of [A, B]) if (x.spouseId && x.spouseId !== (x === A ? B : A).id) return send(res, 400, { error: `${x.name} already has a spouse in the tree.` });
+      if (ancestorsOf(A.id).has(B.id) || ancestorsOf(B.id).has(A.id)) return cycle();
+      if (lockedFor(user, [A, B])) return denyLocked(res, lockedFor(user, [A, B]));
+      before = snapshot(touched);
+      A.spouseId = B.id; B.spouseId = A.id;
+    } else if (rel === 'sibling') {
+      if (!B.fatherId && !B.motherId) return send(res, 400, { error: `Add a parent for ${B.name} first, then add siblings.` });
+      if (ancestorsOf(B.id).has(A.id) || ancestorsOf(A.id).has(B.id)) return cycle();
+      if (lockedFor(user, [A])) return denyLocked(res, A);
+      before = snapshot(touched);
+      A.fatherId = B.fatherId || null; A.motherId = B.motherId || null;
+    } else return send(res, 400, { error: 'Unknown relation.' });
+    save();
+    send(res, 200, { ok: true, before });
+  });
+
+  // remove the direct link between two people (parent/child or spouses)
+  route('POST', '/api/unlink', async (req, res, { user, body }) => {
+    const A = findPerson(user, body.a), B = findPerson(user, body.b);
+    if (!A || !B) return send(res, 404, { error: 'Not found.' });
+    const changes = []; // [person, field]
+    if (A.spouseId === B.id || B.spouseId === A.id) { changes.push([A, 'spouseId'], [B, 'spouseId']); }
+    for (const [c, p] of [[A, B], [B, A]]) {
+      if (c.fatherId === p.id) changes.push([c, 'fatherId']);
+      if (c.motherId === p.id) changes.push([c, 'motherId']);
+    }
+    if (!changes.length) return send(res, 400, { error: 'They are not directly connected.' });
+    const locked = lockedFor(user, changes.map(c => c[0]));
+    if (locked) return denyLocked(res, locked);
+    const before = snapshot([A, B]);
+    for (const [p, f] of changes) p[f] = null;
+    save();
+    send(res, 200, { ok: true, before });
+  });
+
+  // undo a connect / disconnect
+  route('POST', '/api/links/restore', async (req, res, { user, body }) => {
+    const ids = treeIds(user);
+    const list = Array.isArray(body.before) ? body.before.slice(0, 10) : [];
+    if (!list.length) return send(res, 400, { error: 'Nothing to restore.' });
+    for (const s of list) {
+      if (!s || !ids.has(s.id)) return send(res, 404, { error: 'Not found.' });
+      for (const k of ['fatherId', 'motherId', 'spouseId']) if (s[k] && !ids.has(s[k])) return send(res, 404, { error: 'Not found.' });
+    }
+    const people = list.map(s => db.people.find(p => p.id === s.id));
+    const locked = lockedFor(user, people);
+    if (locked) return denyLocked(res, locked);
+    list.forEach((s, i) => { const p = people[i]; p.fatherId = s.fatherId || null; p.motherId = s.motherId || null; p.spouseId = s.spouseId || null; });
+    save();
+    send(res, 200, { ok: true });
+  });
+
+  // ======================================================================
   // Administrators (ADMIN_EMAIL)
   // ======================================================================
   ctx.isAdmin = user => { const a = String(process.env.ADMIN_EMAIL || '').trim().toLowerCase(); return !!a && !!user && user.email === a; };

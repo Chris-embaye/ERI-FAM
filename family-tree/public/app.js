@@ -288,7 +288,7 @@ function draw() {
     const c = pos.get(p.id);
     const yrs0 = [p.birthYear || '', p.deathYear ? '– ' + p.deathYear : ''].join(' ').trim();
     const g = el('g', { class: 'node' + (p.gender === 'female' ? ' female' : '') + (p.id === selectedId ? ' sel' : '') + (p.id === me.personId ? ' me' : ''), transform: `translate(${c.x - NW / 2},${c.y - NH / 2})`,
-      tabindex: 0, role: 'button', 'aria-label': [p.name, yrs0, p.id === me.personId ? t('you') : ''].filter(Boolean).join(', ') });
+      tabindex: 0, role: 'button', 'data-id': p.id, 'aria-label': [p.name, yrs0, p.id === me.personId ? t('you') : ''].filter(Boolean).join(', ') });
     nodeEls.set(p.id, g);
     g.addEventListener('keydown', ev => nodeKey(ev, p, vis, pos));
     g.appendChild(el('rect', { width: NW, height: NH }));
@@ -303,7 +303,13 @@ function draw() {
     const yrs = [p.birthYear || '', p.deathYear ? '– ' + p.deathYear : ''].join(' ').trim();
     // the years are wrapped in a bidi isolate so "1925 – 2001" keeps its order inside right-to-left text
     g.appendChild(el('text', { class: 'sub', x: (44 + NW) / 2, y: 41 }, (p.id === me.personId ? t('you') + (yrs ? ' · ' : '') : '') + (yrs ? '\u2066' + yrs + '\u2069' : '')));
-    g.addEventListener('click', ev => { ev.stopPropagation(); select(p.id); });
+    g.addEventListener('click', ev => {
+      ev.stopPropagation();
+      if (nodeDragged) return; // the click that ends a drag is not a selection
+      const now = Date.now();
+      if (!shareMode && lastTap.id === p.id && now - lastTap.t < 450) { lastTap = { id: null, t: 0 }; select(p.id); renameInline(p.id); return; }
+      lastTap = { id: p.id, t: now }; select(p.id);
+    });
     const kids = shareMode ? 0 : descendantCount(p.id);
     if (kids) { // expand / collapse the branch below this person
       const off = collapsed.has(p.id), tg = el('g', { class: 'toggle' + (off ? ' off' : ''), transform: `translate(${NW / 2},${NH})` });
@@ -442,15 +448,143 @@ $('print-tree').onclick = async () => {
 
 // pan + zoom
 const cv = $('canvas');
-let drag = null;
-cv.addEventListener('pointerdown', e => { if (e.target.closest('.toolbar')) return; drag = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y }; });
+let drag = null, nd = null, nodeDragged = false, lastTap = { id: null, t: 0 }, ghost = null;
+cv.addEventListener('pointerdown', e => {
+  if (e.target.closest('.toolbar') || e.target.closest('#quick')) return;
+  const g = !shareMode && e.button === 0 && e.target.closest && e.target.closest('.node');
+  if (g && g.dataset.id) { // a person: drag it onto someone to connect them (touch: press and hold first)
+    nd = { id: g.dataset.id, x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, active: false, touch: e.pointerType !== 'mouse', target: null };
+    if (nd.touch) {
+      drag = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y };
+      nd.timer = setTimeout(() => { if (nd) { drag = null; cv.classList.remove('drag'); startNodeDrag(); moveGhost(nd.lx, nd.ly); } }, 380);
+    }
+    return;
+  }
+  drag = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y };
+});
+function startNodeDrag() {
+  if (!nd || nd.active) return;
+  const p = people.find(x => x.id === nd.id); if (!p) { nd = null; return; }
+  nd.active = true;
+  ghost = h('div', { class: 'node-ghost' }, avatar({ name: p.name, avatar: p.photo }, 28), h('span', {}, p.name));
+  document.body.append(ghost);
+  const n = nodeEls.get(nd.id); if (n) n.classList.add('dragging');
+  cv.classList.add('moving');
+  if (navigator.vibrate) try { navigator.vibrate(12); } catch (_) {}
+}
+function moveGhost(x, y) {
+  if (!ghost || !nd) return;
+  ghost.style.transform = `translate(${x + 14}px,${y + 14}px)`;
+  const t = document.elementFromPoint(x, y), g = t && t.closest && t.closest('.node'), id = g && g.dataset.id && g.dataset.id !== nd.id ? g.dataset.id : null;
+  if (id !== nd.target) {
+    const old = nd.target && nodeEls.get(nd.target); if (old) old.classList.remove('drop');
+    nd.target = id; const nw = id && nodeEls.get(id); if (nw) nw.classList.add('drop');
+  }
+}
+function endNodeDrag() {
+  if (!nd) return;
+  clearTimeout(nd.timer);
+  nodeEls.forEach(n => n.classList.remove('dragging', 'drop'));
+  if (ghost) ghost.remove(); ghost = null;
+  cv.classList.remove('moving'); nd = null;
+}
 window.addEventListener('pointermove', e => {
+  if (nd) {
+    nd.lx = e.clientX; nd.ly = e.clientY;
+    const d = Math.hypot(e.clientX - nd.x, e.clientY - nd.y);
+    if (!nd.active) {
+      if (nd.touch) { if (d > 8) { clearTimeout(nd.timer); nd = null; } else return; } // moved before the hold: it is a pan
+      else if (d > 5) startNodeDrag();
+    }
+    if (nd && nd.active) { e.preventDefault(); moveGhost(e.clientX, e.clientY); return; }
+  }
   if (!drag) return;
   const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
   if (Math.abs(dx) + Math.abs(dy) > 3) cv.classList.add('drag');
   view.x = drag.vx + dx; view.y = drag.vy + dy; applyView();
 });
-window.addEventListener('pointerup', () => { drag = null; cv.classList.remove('drag'); });
+window.addEventListener('pointerup', e => {
+  if (nd && nd.active) {
+    const a = nd.id, b = nd.target; endNodeDrag();
+    nodeDragged = true; setTimeout(() => { nodeDragged = false; }, 60);
+    if (b) openLinkMenu(a, b, e.clientX, e.clientY);
+  } else if (nd) { clearTimeout(nd.timer); nd = null; }
+  drag = null; cv.classList.remove('drag');
+});
+window.addEventListener('pointercancel', () => { endNodeDrag(); drag = null; cv.classList.remove('drag'); });
+
+// ---------- editing the tree: connect, disconnect, rename ----------
+const RELS = [['parent', 'Parent of'], ['child', 'Child of'], ['spouse', 'Spouse of'], ['sibling', 'Sibling of']];
+async function reloadTree() { await loadPeople(); renderPanel(); }
+function undoLinks(before) { return async () => { try { await api('POST', '/api/links/restore', { before }); await reloadTree(); } catch (e) { toast(e.message); } }; }
+async function connectPeople(aId, rel, bId) {
+  try {
+    const r = await api('POST', '/api/links', { personId: aId, relation: rel, targetId: bId });
+    localStorage.setItem('hint-dnd', '1'); hideDndHint();
+    await reloadTree(); toast('Connected.', 'Undo', undoLinks(r.before));
+    return true;
+  } catch (e) { toast(e.message); return false; }
+}
+async function disconnectPeople(a, b) {
+  try {
+    const r = await api('POST', '/api/unlink', { a, b });
+    await reloadTree(); toast('Disconnected.', 'Undo', undoLinks(r.before));
+  } catch (e) { toast(e.message); }
+}
+function closeLinkMenu() { const m = document.getElementById('link-menu'); if (m) m.remove(); document.removeEventListener('keydown', linkMenuKey, true); }
+function linkMenuKey(e) { if (e.key === 'Escape') closeLinkMenu(); }
+function openLinkMenu(aId, bId, x, y) {
+  closeLinkMenu();
+  const a = people.find(p => p.id === aId), b = people.find(p => p.id === bId); if (!a || !b) return;
+  const menu = h('div', { id: 'link-menu', class: 'link-menu', role: 'menu' },
+    h('div', { class: 'lm-title' }, `${a.name} becomes…`),
+    ...RELS.map(([rel, label]) => h('button', { type: 'button', role: 'menuitem', onclick: () => { closeLinkMenu(); connectPeople(aId, rel, bId); } }, `${label} ${b.name}`)),
+    h('button', { type: 'button', class: 'lm-cancel', onclick: closeLinkMenu }, t('cancel')));
+  document.body.append(menu);
+  const w = menu.offsetWidth, hh = menu.offsetHeight;
+  menu.style.left = Math.max(8, Math.min(x - 20, innerWidth - w - 8)) + 'px';
+  menu.style.top = Math.max(8, Math.min(y - 10, innerHeight - hh - 8)) + 'px';
+  document.addEventListener('keydown', linkMenuKey, true);
+  setTimeout(() => document.addEventListener('pointerdown', function off(ev) { if (!ev.target.closest('#link-menu')) { closeLinkMenu(); } document.removeEventListener('pointerdown', off, true); }, true), 0);
+  const first = menu.querySelector('button'); if (first) first.focus();
+}
+function renameInline(id) {
+  const p = people.find(x => x.id === id), n = nodeEls.get(id); if (!p || !n || shareMode) return;
+  const r = n.getBoundingClientRect();
+  const inp = h('input', { class: 'rename-box', type: 'text', value: p.name, maxlength: '120', 'aria-label': 'Name' });
+  inp.style.left = r.left + 'px'; inp.style.top = r.top + r.height * 0.12 + 'px'; inp.style.width = Math.max(r.width, 160) + 'px'; inp.style.height = r.height * 0.76 + 'px';
+  document.body.append(inp); inp.focus(); inp.select();
+  let done = false;
+  const finish = async save => {
+    if (done) return; done = true;
+    const v = inp.value.trim(); inp.remove();
+    if (save && v && v !== p.name) {
+      try { await api('PUT', `/api/people/${id}`, { name: v }); localStorage.setItem('hint-dnd', '1'); hideDndHint(); await reloadTree(); } catch (e) { toast(e.message); }
+    }
+  };
+  inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); finish(true); } else if (e.key === 'Escape') finish(false); };
+  inp.onblur = () => finish(true);
+}
+if (localStorage.getItem('hint-dnd')) setTimeout(() => hideDndHint(), 0);
+function hideDndHint() { const el = document.getElementById('tree-hint'); if (el) el.classList.add('hidden'); }
+// side panel: who this person is directly connected to, with a way to disconnect or add a connection without dragging
+function renderLinks(p) {
+  let box = $('p-links');
+  if (!box) { box = h('div', { id: 'p-links', class: 'plinks' }); $('p-compare').before(box); }
+  if (shareMode) { box.replaceChildren(); return; }
+  const by = id => id && people.find(x => x.id === id);
+  const rows = [];
+  const add = (label, q) => { if (q) rows.push(h('div', { class: 'plink' }, h('span', { class: 'muted' }, label), h('button', { class: 'link-btn', type: 'button', onclick: () => select(q.id) }, q.name),
+    h('button', { class: 'x-btn', type: 'button', 'aria-label': 'Disconnect', title: 'Disconnect', onclick: () => disconnectPeople(p.id, q.id) }, ic('x')))); };
+  add('Father', by(p.fatherId)); add('Mother', by(p.motherId)); add('Spouse', by(p.spouseId));
+  people.filter(x => x.fatherId === p.id || x.motherId === p.id).forEach(c => add('Child', c));
+  const others = people.filter(x => x.id !== p.id);
+  const relSel = h('select', { 'aria-label': 'Relationship' }, ...RELS.map(([v, l]) => h('option', { value: v }, l)));
+  const whoSel = h('select', { 'aria-label': 'Person' }, ...others.map(o => h('option', { value: o.id }, o.name)));
+  const go = h('button', { type: 'button', class: 'ghost-btn', onclick: async () => { if (whoSel.value && await connectPeople(p.id, relSel.value, whoSel.value)) renderPanel(); } }, 'Connect');
+  box.replaceChildren(h('h4', {}, 'Connections'), ...rows,
+    ...(others.length ? [h('div', { class: 'plink-add' }, h('div', { class: 'muted' }, `Connect ${p.name} with…`), h('div', { class: 'row' }, relSel, whoSel, go))] : []));
+}
 cv.addEventListener('wheel', e => {
   e.preventDefault();
   const r = cv.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
@@ -496,7 +630,7 @@ function renderPanel() {
     }).catch(() => {});
   }
 
-  renderCompare(p);
+  renderCompare(p); renderLinks(p);
   const adding = mode === 'add';
   $('form-title').textContent = adding ? `Add a ${addRel} for ${p.name}` : 'Edit details';
   $('pf-cancel').classList.toggle('hidden', !adding);

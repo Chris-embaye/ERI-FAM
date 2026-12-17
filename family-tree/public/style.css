@@ -502,3 +502,34 @@ body.share-mode #view-tree.layout{grid-template-columns:1fr}
 
 .dots>span+span::before{content:"·";margin-inline:6px}
 .post-stats>span:last-child>span+span::before{content:"·";margin-inline:6px}
+
+/* ---------- editing the tree: drag to connect, rename, connections ---------- */
+.node{cursor:grab}
+body.share-mode .node{cursor:default}
+.node.dragging{opacity:.35}
+.node.drop rect:not(.accent){stroke:var(--gold);stroke-width:3.2;fill:var(--soft)}
+#canvas.moving,#canvas.moving .node{cursor:grabbing}
+.node-ghost{position:fixed;left:0;top:0;z-index:90;pointer-events:none;display:flex;align-items:center;gap:8px;background:var(--card);color:var(--tx);border:1.5px solid var(--pri);border-radius:12px;padding:6px 12px 6px 6px;font-weight:600;font-size:13px;box-shadow:0 8px 24px rgba(15,31,46,.25)}
+.link-menu{position:fixed;z-index:95;min-width:210px;background:var(--card);color:var(--tx);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px rgba(15,31,46,.28);padding:6px;display:flex;flex-direction:column;gap:2px}
+.link-menu .lm-title{padding:8px 10px 6px;font-size:12px;font-weight:700;color:var(--mut)}
+.link-menu button{all:unset;box-sizing:border-box;cursor:pointer;padding:9px 10px;border-radius:8px;font-size:14px;font-weight:600}
+.link-menu button:hover,.link-menu button:focus-visible{background:var(--soft);color:var(--pri)}
+.link-menu .lm-cancel{color:var(--mut);font-weight:500;border-top:1px solid var(--line);border-radius:0 0 8px 8px;margin-top:4px}
+.rename-box{position:fixed;z-index:95;box-sizing:border-box;font:600 14px/1 inherit;font-family:inherit;padding:0 10px;border:2px solid var(--pri);border-radius:10px;background:var(--card);color:var(--tx);box-shadow:0 6px 18px rgba(15,31,46,.25);outline:none}
+.tree-hint{position:absolute;right:12px;bottom:12px;display:flex;flex-direction:column;gap:2px;max-width:260px;padding:8px 12px;border-radius:10px;background:var(--card);border:1px solid var(--line);color:var(--mut);font-size:12px;box-shadow:0 2px 8px rgba(15,31,46,.08)}
+.tree-hint.hidden,body.share-mode .tree-hint{display:none}
+@media (max-width:760px){.tree-hint{display:none}}
+.plinks{margin:10px 0}
+.plinks h4{margin:0 0 6px;font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--mut)}
+.plink{display:flex;align-items:center;gap:8px;padding:4px 0;font-size:13px}
+.plink .muted{width:56px;flex:none}
+.plink .link-btn{all:unset;cursor:pointer;color:var(--pri);font-weight:600;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.plink .link-btn:hover{text-decoration:underline}
+.plink .x-btn{all:unset;cursor:pointer;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;color:var(--mut)}
+.plink .x-btn:hover{background:var(--soft);color:#c0392b}
+.plink .x-btn .i{width:14px;height:14px}
+.plink-add{margin-top:8px;padding-top:8px;border-top:1px solid var(--line)}
+.plink-add .row{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
+.plink-add select{flex:1;min-width:90px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--tx);font:inherit;font-size:13px}
+#canvas,#canvas *{-webkit-user-select:none;user-select:none}
+.rename-box{-webkit-user-select:text;user-select:text}

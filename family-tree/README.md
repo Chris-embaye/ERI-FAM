@@ -127,3 +127,10 @@ New environment variables: `ADMIN_EMAIL`, `DIGEST` (`1` to force the digest on, 
 - **Follow and Explore:** follow anyone with a public post. Explore shows public posts, trending hashtags from the last 7 days and people to follow.
 - **Limits:** no new environment variables. Uploads go through `/api/upload/photo` and `/api/upload/video` and unused uploads are purged after 24 hours. Videos are stored as-is (no transcoding or thumbnails) in the same file store as photos, so for many videos use object storage. No group chat yet. Still a single-instance app.
 - Tests: `node test-v5.js`.
+
+## Editing the tree (drag and drop)
+
+- **Connect by dragging:** drag a person onto another and choose how they relate (parent, child, spouse or sibling). On a phone, press and hold a person first, then drag. Dragging on empty space still pans the tree.
+- **Rename in place:** double-click a name in the tree.
+- **Connections list:** the side panel lists a person's father, mother, spouse and children, with a button to disconnect each, and a form to connect them to someone without dragging.
+- **Safe by design:** every change can be undone from the message that appears, a person can never become their own ancestor, a parent slot that is already taken is refused, and people who have their own account keep control of their own entry. Tests: `node test-dnd.js`.
