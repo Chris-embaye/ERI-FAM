@@ -12,6 +12,7 @@ function renderSides() {
     h('button', { class: 'short', onclick: () => showView('groups') }, h('span', { class: 'ic' }, ic('users')), 'Groups'),
     h('button', { class: 'short', onclick: () => showView('explore') }, h('span', { class: 'ic' }, ic('globe')), 'Explore'),
     h('button', { class: 'short', onclick: () => showView('events') }, h('span', { class: 'ic' }, ic('calendar')), 'Family events'),
+    h('button', { class: 'short', onclick: () => openSaved() }, h('span', { class: 'ic' }, ic('bookmark')), 'Saved posts'),
     h('button', { class: 'short', onclick: () => showView('messages') }, h('span', { class: 'ic' }, ic('chat')), t('nav_messages')),
     h('button', { class: 'short', onclick: () => showView('settings') }, h('span', { class: 'ic' }, ic('settings')), t('settings')));
   const R = $('feed-right');
@@ -103,10 +104,14 @@ async function openProfile(userId) {
     if (r.connection && r.connection.status === 'connected') actions.append(h('span', { class: 'tag ok' }, ic('check'), r.connection.kind || 'Connected'));
     else if (r.relation !== 'family') actions.append(connectBox(u, 'friend', r.connection));
     actions.append(followButton(u, r.isFollowing, n => { const el = $('follow-count'); if (el) el.textContent = n; }));
+    actions.append(h('button', { onclick: async () => { if (await act(() => api('POST', '/api/mute/' + u.id))) toast('Muted. Manage this in Settings.'); } }, 'Mute'));
     actions.append(h('button', { onclick: () => reportUser(u) }, 'Report / block'));
   }
   const about = h('div', { class: 'card' }, h('b', {}, t('about')),
+    r.limited ? h('div', { class: 'muted' }, 'This profile is private.') : null,
     u.bio && h('div', {}, u.bio), u.city && h('div', { class: 'with-ic' }, ic('pin'), u.city),
+    ...(r.about ? [r.about.occupation && h('div', { class: 'with-ic' }, ic('building'), r.about.occupation), (r.about.hometown || r.about.village) && h('div', { class: 'with-ic' }, ic('home'), 'From ' + [r.about.village || r.about.hometown, r.about.region].filter(Boolean).join(', ')),
+      r.about.country && h('div', { class: 'with-ic' }, ic('globe'), 'Lives in ' + r.about.country), r.about.languages.length ? h('div', { class: 'muted' }, 'Speaks ' + r.about.languages.join(', ')) : null] : []),
     r.relation !== 'self' && h('div', {}, h('span', { class: 'pill' }, r.relation === 'family' ? 'Family' : r.relation === 'connected' ? 'Connected' : 'Eri-Fam member')),
     r.treePeople ? h('div', { class: 'muted' }, `${r.treePeople} people in the family tree`) : null,
     h('div', { class: 'muted' }, h('b', { id: 'follow-count' }, String(r.followers || 0)), ' followers · ', h('b', {}, String(r.followingCount || 0)), ' following'),

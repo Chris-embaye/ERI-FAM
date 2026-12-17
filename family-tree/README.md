@@ -134,3 +134,10 @@ New environment variables: `ADMIN_EMAIL`, `DIGEST` (`1` to force the digest on, 
 - **Rename in place:** double-click a name in the tree.
 - **Connections list:** the side panel lists a person's father, mother, spouse and children, with a button to disconnect each, and a form to connect them to someone without dragging.
 - **Safe by design:** every change can be undone from the message that appears, a person can never become their own ancestor, a parent slot that is already taken is refused, and people who have their own account keep control of their own entry. Tests: `node test-dnd.js`.
+
+## Places, settings and conversations (v6)
+
+- **Place suggestions:** type a city, town or village and pick from a list. It covers every place with 5,000+ people worldwide (about 70,000, 250 countries) plus about 1,400 places in Eritrea, including Tigrinya and Arabic spellings (search "ኣስመራ" or "مصوع"). Places not in the list can still be typed freely. Data is from [GeoNames](https://www.geonames.org) (CC BY 4.0, credited in Settings). Rebuild it with `python3 tools/build-places.py <folder with the GeoNames dumps>`. Country names are English only.
+- **Settings:** profile (name, work, country, hometown, languages), privacy (who sees your profile, who can request, who can @mention you, default post audience, show city, allow shares), notifications per type for in-app, push and email, appearance (theme, text size, reduce motion), muted people, and a "Download my data" export. Email notifications are English only and limited to one per 10 minutes.
+- **Conversations:** threaded replies, edit and delete comments, like comments, "view earlier comments", `@mention` alerts in comments, see who reacted, save posts, copy or WhatsApp a post link (`/post/<id>`), emoji picker, clickable links, and infinite scrolling.
+- **Search** also finds groups and hashtags. Tests: `node test-v6.js`.

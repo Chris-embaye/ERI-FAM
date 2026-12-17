@@ -105,7 +105,9 @@ function register(ctx) {
   // Anyone with the app open already gets the live update; everyone else gets a real push.
   const live = ctx.push;
   ctx.push = (userId, event) => {
-    if (live) live(userId, event);
+    const p = event.pref || {}; // Settings → Notifications: in-app (live) and device push are chosen separately
+    if (live && (event.type === 'message' || p.app !== false)) live(userId, event);
+    if (p.push === false) return;
     if (ctx.hasStream && ctx.hasStream(userId)) return;
     if (!db.pushSubs.some(s => s.userId === userId)) return;
     if (event.type === 'message') pushTo(userId, { title: `New message from ${event.name}`, body: 'Open Eri-Fam to reply', tag: 'msg-' + event.from, url: '/' });

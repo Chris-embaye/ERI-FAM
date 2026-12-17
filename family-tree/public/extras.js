@@ -116,7 +116,7 @@ async function runGlobalSearch() {
   const q = $('search').value.trim();
   const box = $('search-results');
   if (q.length < 2) { box.classList.add('hidden'); return; }
-  const r = await api('GET', '/api/search?q=' + encodeURIComponent(q)).catch(() => null);
+  const [r, x] = await Promise.all([api('GET', '/api/search?q=' + encodeURIComponent(q)).catch(() => null), api('GET', '/api/search/extra?q=' + encodeURIComponent(q)).catch(() => ({ groups: [], tags: [], places: [] }))]);
   if (!r || $('search').value.trim() !== q) return;
   const rows = [];
   if (r.users.length) rows.push(h('div', { class: 'sr-head' }, 'People'));
@@ -125,6 +125,10 @@ async function runGlobalSearch() {
   if (r.people.length) rows.push(h('div', { class: 'sr-head' }, 'In your family tree'));
   r.people.forEach(p => rows.push(h('div', { class: 'sr-row', onclick: () => { box.classList.add('hidden'); $('search').value = ''; pendingSelect = p.id; showView('tree'); } },
     avatar(p, 36), h('div', {}, h('b', {}, p.name), h('small', { class: 'muted', style: 'display:block' }, p.birthYear ? 'b. ' + p.birthYear : '')))));
+  if (x.groups.length) rows.push(h('div', { class: 'sr-head' }, 'Groups'));
+  x.groups.forEach(g => rows.push(h('div', { class: 'sr-row', onclick: () => { box.classList.add('hidden'); $('search').value = ''; openGroup(g.id); } }, h('span', { class: 'g-ic' }, ic('users')), h('div', {}, h('b', {}, g.name), h('small', { class: 'muted', style: 'display:block' }, g.privacy === 'private' ? 'Private' : 'Public')))));
+  if (x.tags.length) rows.push(h('div', { class: 'sr-head' }, 'Hashtags'));
+  x.tags.forEach(tg => rows.push(h('div', { class: 'sr-row', onclick: () => { box.classList.add('hidden'); $('search').value = ''; openTag(tg.tag); } }, h('span', { class: 'g-ic' }, ic('hash')), h('div', {}, h('b', {}, '#' + tg.tag)))));
   if (!rows.length) rows.push(h('div', { class: 'sr-head' }, 'No results'));
   box.replaceChildren(...rows); box.classList.remove('hidden');
 }
@@ -330,6 +334,7 @@ async function loadMe() {
   window.mySettings = s;
   $('s-hidebd').checked = !!s.hideBirthday; $('s-disc').checked = s.discoverable; $('s-city').value = s.city || ''; $('s-bio').value = s.bio || ''; $('s-village').value = s.village || ''; $('s-region').value = s.region || ''; $('s-msg').textContent = '';
   if (window.loadV4Settings) loadV4Settings();
+  if (window.loadV6Settings) loadV6Settings();
   $('h-list').replaceChildren(...(hist.length ? hist.map(x => h('div', { class: 'card item' },
     h('span', { class: 'tag' }, x.kind), h('div', { class: 'grow' }, x.name, h('small', {}, [x.city, years(x.fromYear, x.toYear)].filter(Boolean).join(' · '))),
     h('button', { class: 'ghost-btn', onclick: async () => { await act(() => api('DELETE', '/api/history/' + x.id)); loadMe(); } }, 'Remove')))

@@ -101,8 +101,10 @@ const routes = [];
 const route = (method, pattern, handler, auth = true, raw = false) =>
   routes.push({ method, re: new RegExp('^' + pattern.replace(/:(\w+)/g, '(?<$1>[^/]+)') + '$'), handler, auth, raw });
 function notify(userId, type, text, link) {
-  if (ctx.push) ctx.push(userId, { type: 'notify', text });
-  db.notifications.push({ id: uid(), userId, type, text, link: link || null, ts: Date.now(), read: false });
+  const pref = ctx.notifPref ? ctx.notifPref(userId, type) : { app: true, push: true, email: false }; // Settings → Notifications
+  if ((pref.app || pref.push) && ctx.push) ctx.push(userId, { type: 'notify', text, pref });
+  if (pref.app) db.notifications.push({ id: uid(), userId, type, text, link: link || null, ts: Date.now(), read: false });
+  if (pref.email && ctx.emailNotify) ctx.emailNotify(userId, text);
   save();
 }
 const DEFAULT_SETTINGS = () => ({ discoverable: false, city: '', bio: '', hideBirthday: false, village: '', region: '' });
@@ -302,6 +304,7 @@ require('./more')(ctx);
 require('./webpush').register(ctx);
 require('./v4')(ctx);
 require('./v5')(ctx);
+require('./v6')(ctx);
 
 // ---------- static files ----------
 const MIME = { '.webmanifest': 'application/manifest+json', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8' };
@@ -312,7 +315,7 @@ function serveStatic(req, res, pathname) {
     // single-page app fallback (e.g. /join/<token>)
     return fs.readFile(path.join(PUBLIC, 'index.html'), (e, d) => {
       // links that carry a secret (/s/<token> share links, /unsubscribe/…) must never be indexed or leak through the referrer
-      const secret = /^\/(s|unsubscribe|reset|join)\//.test(pathname);
+      const secret = /^\/(s|unsubscribe|reset|join|post)\//.test(pathname);
       res.writeHead(200, { 'Content-Type': MIME['.html'], ...(secret ? { 'X-Robots-Tag': 'noindex, nofollow', 'Referrer-Policy': 'no-referrer' } : {}) }); res.end(d);
     });
   }

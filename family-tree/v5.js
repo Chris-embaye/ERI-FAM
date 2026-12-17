@@ -209,7 +209,8 @@ module.exports = function register(ctx) {
   const TAG_RE = /#([\p{L}\p{N}_]{2,40})/gu;
   const tagsOf = text => [...new Set([...String(text).matchAll(TAG_RE)].map(m => m[1].toLowerCase()))].slice(0, 10);
   // people you may tag: your family, people you are connected with, and people you follow
-  const mentionable = (user, u) => u && u.id !== user.id && !isBlocked(user.id, u.id) && (sameTree(user, u) || connected(user.id, u.id) || follows(user.id, u.id));
+  ctx.mentionOk = (user, u) => { const m = ctx.priv(u).allowMentions; return m === 'everyone' ? (sameTree(user, u) || connected(user.id, u.id) || follows(user.id, u.id)) : m === 'connections' ? (sameTree(user, u) || connected(user.id, u.id)) : false; };
+  const mentionable = (user, u) => u && u.id !== user.id && !isBlocked(user.id, u.id) && ctx.mentionOk(user, u);
   route('GET', '/api/mention-candidates', async (req, res, { user, query }) => {
     const q = clean(query.get('q'), 40).toLowerCase();
     send(res, 200, db.users.filter(u => mentionable(user, u) && (!q || u.name.toLowerCase().includes(q))).slice(0, 8).map(u => ({ id: u.id, name: u.name, avatar: publicUser(u).avatar })));
@@ -304,6 +305,7 @@ module.exports = function register(ctx) {
     if (!orig || !root || !ctx.canSeePost(user, orig)) return send(res, 404, { error: 'Not found.' });
     if (root.audience !== 'public' && root.authorId !== user.id) return send(res, 403, { error: 'Only public posts can be shared.' });
     if (root.groupId) return send(res, 403, { error: 'Posts inside a group stay in the group.' });
+    if (root.authorId !== user.id && ctx.priv(userById(root.authorId)).allowShares === false) return send(res, 403, { error: 'The author has turned off sharing for this post.' });
     if (db.posts.filter(p => p.authorId === user.id && Date.now() - p.ts < HOUR).length >= 20) return send(res, 429, { error: 'You are posting very quickly. Try again later.' });
     const text = clean(body.text, 1000);
     const p = { id: uid(), authorId: user.id, text, photo: null, photos: [], video: null, audience: ['family', 'friends', 'public'].includes(body.audience) ? body.audience : 'public',

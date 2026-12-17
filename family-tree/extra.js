@@ -114,12 +114,16 @@ module.exports = function register(ctx) {
   ctx.canSeePost = canSeePost;
   // (set below, once fmtPost is defined)
 
-  const fmtComment = (c, viewer) => ({ id: c.id, author: publicUser(userById(c.authorId)), text: c.text, ts: c.ts, mine: c.authorId === viewer.id });
+  const fmtComment = (c, viewer) => ({ id: c.id, author: publicUser(userById(c.authorId)), text: c.text, ts: c.ts, mine: c.authorId === viewer.id,
+    parentId: c.parentId || null, likes: (c.likes || []).length, liked: (c.likes || []).includes(viewer.id), edited: !!c.editedAt });
+  ctx.fmtComment = fmtComment;
+  // the last 10 top-level comments with their replies; older ones load on demand
+  const shownComments = visible => { const tops = visible.filter(c => !c.parentId).slice(-10), ids = new Set(tops.map(c => c.id)); return visible.filter(c => (c.parentId ? ids.has(c.parentId) : ids.has(c.id))).slice(-80); };
   function fmtPost(p, viewer) {
     const visible = p.comments.filter(c => userById(c.authorId) && !isBlocked(viewer.id, c.authorId));
     const base = { id: p.id, author: publicUser(userById(p.authorId)), text: p.text, photo: p.photo ? '/api/photos/' + p.photo : null,
       audience: p.audience, ts: p.ts, likes: p.likes.length, liked: p.likes.includes(viewer.id), mine: p.authorId === viewer.id,
-      commentCount: visible.length, comments: visible.slice(-30).map(c => fmtComment(c, viewer)) };
+      commentCount: visible.length, comments: shownComments(visible).map(c => fmtComment(c, viewer)), moreComments: visible.filter(c => !c.parentId).length > 10 };
     return ctx.decoratePost ? ctx.decoratePost(p, viewer, base) : base;
   }
 
@@ -136,25 +140,7 @@ module.exports = function register(ctx) {
 
   // creating, editing, deleting, reacting to and sharing posts lives in v5.js
 
-  route('POST', '/api/posts/:id/comments', async (req, res, { user, params, body }) => {
-    const p = db.posts.find(x => x.id === params.id);
-    if (!p || !canSeePost(user, p)) return send(res, 404, { error: 'Not found.' });
-    const text = clean(body.text, 1000);
-    if (!text) return send(res, 400, { error: 'Comment is empty.' });
-    if (p.comments.length >= 500) return send(res, 400, { error: 'This post has too many comments.' });
-    const c = { id: uid(), authorId: user.id, text, ts: Date.now() };
-    p.comments.push(c);
-    if (p.authorId !== user.id) notify(p.authorId, 'comment', `${user.name} commented on your post.`, 'feed');
-    save(); send(res, 200, fmtComment(c, user));
-  });
-
-  route('DELETE', '/api/posts/:pid/comments/:cid', async (req, res, { user, params }) => {
-    const p = db.posts.find(x => x.id === params.pid);
-    const c = p && p.comments.find(x => x.id === params.cid);
-    if (!c || (c.authorId !== user.id && p.authorId !== user.id)) return send(res, 404, { error: 'Not found.' });
-    p.comments = p.comments.filter(x => x !== c); save();
-    send(res, 200, { ok: true });
-  });
+  // comments (replies, editing, likes, deleting) live in v6.js
 
   // ======================================================================
   // Profiles, avatars, search
@@ -164,12 +150,16 @@ module.exports = function register(ctx) {
     if (!u || (u.id !== user.id && isBlocked(user.id, u.id))) return send(res, 404, { error: 'Profile not found.' });
     const relation = u.id === user.id ? 'self' : u.treeId === user.treeId ? 'family' : connected(user.id, u.id) ? 'connected' : 'none';
     if (relation === 'none' && !settingsOf(u).discoverable && !(ctx.knowsPublicly && ctx.knowsPublicly(user, u))) return send(res, 404, { error: 'Profile not found.' });
+    const pv = ctx.priv(u).profileVisibility; // Settings → Privacy: who can see the full profile
+    if (relation !== 'self' && relation !== 'family' && (pv === 'family' || (pv === 'connections' && relation !== 'connected')))
+      return send(res, 200, { user: { id: u.id, name: u.name, avatar: publicUser(u).avatar, city: '', bio: '', cover: null }, relation, mutual: [], connection: connectionStatus(user.id, u.id), canMessage: false, history: [], treePeople: null, joined: null, limited: true });
+    const S = settingsOf(u), about = { country: ctx.countryName(S.country), hometown: S.hometown || '', occupation: S.occupation || '', languages: S.languages || [], village: S.village || '', region: S.region || '' };
     const theirs = db.history.filter(h => h.userId === u.id);
     const mine = db.history.filter(h => h.userId === user.id);
     const mutual = relation === 'self' ? [] : theirs.filter(t => mine.some(m => m.kind === t.kind && textSim(m.name, t.name) >= 0.85))
       .map(t => ({ kind: t.kind, name: t.name }));
     send(res, 200, {
-      user: publicUser(u), relation, mutual,
+      user: publicUser(u), relation, mutual, about,
       connection: relation === 'self' ? null : connectionStatus(user.id, u.id),
       canMessage: relation !== 'self' && canChat(user, u.id),
       history: relation === 'none' ? [] : theirs.map(h => ({ kind: h.kind, name: h.name, city: h.city, fromYear: h.fromYear, toYear: h.toYear })),

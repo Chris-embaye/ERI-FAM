@@ -7,6 +7,8 @@ const AUD_HINT = { family: 'Only people in your family tree can see this.', frie
 const AUD_LABEL = { family: 'aud_family', friends: 'aud_friends' };
 
 function initSocial() {
+  if (window.initV6) initV6();
+  if ('IntersectionObserver' in window) new IntersectionObserver(es => { if (es[0].isIntersecting) $('more-posts').click(); }, { rootMargin: '300px' }).observe($('more-posts'));
   $('m-groups').onclick = () => { $('menu').classList.add('hidden'); showView('groups'); };
   $('m-explore').onclick = () => { $('menu').classList.add('hidden'); showView('explore'); };
   $('new-group').onclick = openCreateGroup;
@@ -31,13 +33,14 @@ const fill = (el, ...kids) => el.replaceChildren(...kids.flat().filter(k => k !=
 const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 function richText(text, mentions = []) {
   const names = mentions.map(m => '@' + esc(m.name));
-  const re = new RegExp('(' + [...names, '#[\\p{L}\\p{N}_]{2,40}'].join('|') + ')', 'gu');
+  const re = new RegExp('(' + ['https?:\\/\\/[^\\s<>"\']+', ...names, '#[\\p{L}\\p{N}_]{2,40}'].join('|') + ')', 'gu');
   return text.split(re).map((part, i) => {
     if (i % 2 === 0) return part;
+    if (/^https?:\/\//.test(part)) { const m = part.match(/^(.*?)([.,;:!?)\]]*)$/); return [h('a', { href: m[1], target: '_blank', rel: 'noopener noreferrer nofollow', class: 'lnk' }, m[1]), m[2]]; }
     if (part[0] === '#') return h('button', { type: 'button', class: 'lnk', onclick: () => openTag(part.slice(1).toLowerCase()) }, part);
     const m = mentions.find(x => '@' + x.name === part);
     return h('button', { type: 'button', class: 'lnk', onclick: () => m && openProfile(m.id) }, part);
-  });
+  }).flat();
 }
 
 // ---------- full-screen photo viewer ----------
@@ -60,6 +63,7 @@ function buildComposer({ groupId = null, onPosted, placeholder } = {}) {
   const aud = h('select', { 'aria-label': 'Who can see this' }, h('option', { value: 'family' }, t('aud_family')), h('option', { value: 'friends' }, t('aud_friends')), h('option', { value: 'public' }, 'Public'));
   const postBtn = h('button', { class: 'primary', type: 'button' }, t('post'));
   const paintHint = () => { hint.textContent = groupId ? 'Visible to members of this group.' : AUD_HINT[aud.value]; };
+  const defAud = me && me.settings && me.settings.privacy && me.settings.privacy.defaultAudience; if (defAud && !groupId) aud.value = defAud;
   aud.onchange = paintHint; paintHint();
   const paintStrip = () => {
     strip.replaceChildren(...st.photos.map((p, i) => h('div', { class: 'thumb' }, h('img', { src: p.url, alt: '' }), h('button', { type: 'button', 'aria-label': 'Remove photo', onclick: () => { st.photos.splice(i, 1); paintStrip(); } }, ic('x')))),
@@ -107,7 +111,7 @@ function buildComposer({ groupId = null, onPosted, placeholder } = {}) {
     h('div', { class: 'comp-top' }, avatar(me, 40), h('div', { class: 'grow', style: 'position:relative' }, ta, box)), strip, err,
     h('div', { class: 'comp-bar' },
       h('button', { class: 'ghost-btn', type: 'button', onclick: () => photoIn.click() }, ic('image'), h('span', {}, t('photo'))), photoIn,
-      h('button', { class: 'ghost-btn', type: 'button', onclick: () => videoIn.click() }, ic('video'), h('span', {}, 'Video')), videoIn,
+      h('button', { class: 'ghost-btn', type: 'button', onclick: () => videoIn.click() }, ic('video'), h('span', {}, 'Video')), videoIn, emojiButton(() => ta),
       ...(groupId ? [] : [aud]), h('span', { class: 'spacer' }), postBtn), hint);
 }
 
@@ -132,6 +136,10 @@ function renderPost(p, { onRemove } = {}) {
   const audText = p.group ? null : p.audience === 'public' ? 'Public' : t(AUD_LABEL[p.audience] || 'aud_family');
   const reactBtn = h('button', { type: 'button' }), picker = h('div', { class: 'react-pick', role: 'menu' }), stats = h('span', {}), cmtCount = h('span', {});
   const cmtBox = h('div', { class: 'comments' });
+  stats.setAttribute('role', 'button'); stats.style.cursor = 'pointer'; stats.title = 'See who reacted'; stats.onclick = () => { if (total()) showReactors(p); };
+  const saveBtn = h('button', { type: 'button' });
+  const paintSave = () => { saveBtn.replaceChildren(ic('bookmark'), h('span', {}, p.saved ? 'Saved' : 'Save')); saveBtn.className = p.saved ? 'on' : ''; };
+  saveBtn.onclick = async () => { const r = await act(() => api('POST', `/api/posts/${p.id}/save`)); if (r) { p.saved = r.saved; paintSave(); toast(r.saved ? 'Saved.' : 'Removed from saved.'); } };
   const total = () => Object.values(p.reactions || {}).reduce((a, b) => a + b, 0);
   const paint = () => {
     const mine = REACTS.find(r => r[0] === p.myReaction);
@@ -146,15 +154,47 @@ function renderPost(p, { onRemove } = {}) {
   reactBtn.addEventListener('touchstart', () => { press = setTimeout(() => picker.classList.add('open'), 450); }, { passive: true });
   reactBtn.addEventListener('touchend', () => clearTimeout(press));
   reactBtn.addEventListener('contextmenu', e => { e.preventDefault(); picker.classList.add('open'); });
-  const paintComments = () => cmtBox.replaceChildren(...p.comments.map(c => h('div', { class: 'cmt' }, avatar(c.author, 32),
-    h('div', {}, h('div', { class: 'cmt-bubble', dir: 'auto' }, h('b', { onclick: () => openProfile(c.author.id) }, c.author.name), c.text),
-      h('small', {}, ago(c.ts), (c.mine || p.mine) && h('button', { onclick: async () => { await act(() => api('DELETE', `/api/posts/${p.id}/comments/${c.id}`)); p.comments = p.comments.filter(x => x.id !== c.id); p.commentCount--; paintComments(); paint(); } }, t('delete')))))));
+  let replyTo = null, editing = null;
   const input = h('input', { placeholder: t('comment_ph'), maxlength: 1000 });
+  const replyChip = h('div', { class: 'reply-chip hidden' });
+  const setReply = c => {
+    replyTo = c; input.placeholder = c ? `Reply to ${c.author.name}…` : t('comment_ph');
+    fill(replyChip, ...(c ? [h('span', {}, `Replying to ${c.author.name}`), h('button', { type: 'button', 'aria-label': 'Cancel reply', onclick: () => setReply(null) }, ic('x'))] : []));
+    replyChip.classList.toggle('hidden', !c); if (c) input.focus();
+  };
+  const tops = () => p.comments.filter(c => !c.parentId), kids = id => p.comments.filter(c => c.parentId === id);
+  const editBox = c => {
+    const f = h('input', { value: c.text, maxlength: 1000, 'aria-label': 'Edit comment' });
+    const save = async () => { const r = await act(() => api('PUT', `/api/posts/${p.id}/comments/${c.id}`, { text: f.value })); if (r) { Object.assign(c, r); } editing = null; paintComments(); };
+    f.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); save(); } else if (e.key === 'Escape') { editing = null; paintComments(); } };
+    setTimeout(() => f.focus(), 0);
+    return h('div', { class: 'cmt-edit' }, f, h('button', { type: 'button', class: 'primary', onclick: save }, t('save')), h('button', { type: 'button', onclick: () => { editing = null; paintComments(); } }, t('cancel')));
+  };
+  const cmtNode = (c, reply) => h('div', { class: 'cmt' + (reply ? ' reply' : '') }, avatar(c.author, reply ? 26 : 32), h('div', { class: 'grow' },
+    editing === c.id ? editBox(c) : h('div', { class: 'cmt-bubble', dir: 'auto' }, h('b', { onclick: () => openProfile(c.author.id) }, c.author.name), ...richText(c.text, [])),
+    h('small', { class: 'dots' }, h('span', {}, ago(c.ts)), c.edited && h('span', {}, 'Edited'),
+      h('button', { type: 'button', class: c.liked ? 'on' : '', onclick: async () => { const r = await act(() => api('POST', `/api/posts/${p.id}/comments/${c.id}/like`)); if (r) { c.liked = r.liked; c.likes = r.likes; paintComments(); } } }, c.liked ? 'Liked' : 'Like'),
+      h('button', { type: 'button', onclick: () => setReply(c) }, 'Reply'),
+      c.mine && h('button', { type: 'button', onclick: () => { editing = c.id; paintComments(); } }, 'Edit'),
+      (c.mine || p.mine || p.canDelete) && h('button', { type: 'button', onclick: async () => {
+        if (!confirm('Delete this comment?')) return;
+        if (!await act(() => api('DELETE', `/api/posts/${p.id}/comments/${c.id}`))) return;
+        const gone = new Set([c.id, ...kids(c.id).map(x => x.id)]); p.comments = p.comments.filter(x => !gone.has(x.id)); p.commentCount -= gone.size; paintComments(); paint();
+      } }, t('delete')),
+      c.likes ? h('span', { class: 'cmt-likes' }, ic('like', 'sm'), ' ' + c.likes) : null)));
+  const loadOlder = async () => {
+    const oldest = Math.min(...tops().map(c => c.ts));
+    const r = await act(() => api('GET', `/api/posts/${p.id}/comments?before=${oldest}`));
+    if (r) { const have = new Set(p.comments.map(x => x.id)); p.comments = r.comments.filter(x => !have.has(x.id)).concat(p.comments); p.moreComments = r.hasMore; paintComments(); }
+  };
+  const paintComments = () => fill(cmtBox,
+    p.moreComments && h('button', { type: 'button', class: 'lnk more-cmt', onclick: loadOlder }, 'View earlier comments'),
+    ...tops().map(c => h('div', { class: 'cmt-thread' }, cmtNode(c), ...kids(c.id).map(r => cmtNode(r, true)))));
   const form = h('form', { class: 'cmt-form', onsubmit: async e => {
-    e.preventDefault(); if (!input.value.trim()) return;
-    const c = await act(() => api('POST', `/api/posts/${p.id}/comments`, { text: input.value }));
-    if (c) { p.comments.push(c); p.commentCount++; input.value = ''; paintComments(); paint(); }
-  } }, avatar(me, 32), input);
+    e.preventDefault(); const text = input.value.trim(); if (!text) return;
+    const c = await act(() => api('POST', `/api/posts/${p.id}/comments`, { text, parentId: replyTo ? replyTo.id : undefined }));
+    if (c) { p.comments.push(c); p.commentCount++; input.value = ''; setReply(null); paintComments(); paint(); }
+  } }, avatar(me, 32), input, emojiButton(() => input), h('button', { class: 'ghost-btn send-cmt', type: 'submit', 'aria-label': 'Send' }, ic('send')));
 
   const paintBody = () => fill(body,
     p.text && h('div', { class: 'post-text', dir: 'auto' }, ...richText(p.text, p.mentions)),
@@ -179,18 +219,34 @@ function renderPost(p, { onRemove } = {}) {
     !p.mine && h('button', { class: 'ghost-btn', title: 'Report this post', 'aria-label': 'Report this post', onclick: () => reportUser(p.author, p.id) }, ic('flag')),
     p.canEdit && h('button', { class: 'ghost-btn', title: 'Edit post', 'aria-label': 'Edit post', onclick: edit }, ic('edit')),
     p.canDelete && h('button', { class: 'ghost-btn', title: 'Delete post', 'aria-label': 'Delete post', onclick: async () => { if (confirm('Delete this post?')) { await act(() => api('DELETE', '/api/posts/' + p.id)); root.remove(); if (onRemove) onRemove(p); } } }, ic('x')));
-  const canShare = !p.group && (p.audience === 'public' || p.mine || (p.shared && !p.shared.unavailable && p.audience === 'public'));
+  const canShare = p.mine ? !p.group : !!p.canShare;
   root.append(head, body, h('div', { class: 'post-stats' }, stats, cmtCount),
     h('div', { class: 'post-actions' }, h('div', { class: 'react-wrap' }, picker, reactBtn), h('button', { onclick: () => input.focus() }, ic('chat'), h('span', {}, t('comment'))),
-      canShare && h('button', { type: 'button', onclick: () => openShare(p) }, ic('share'), h('span', {}, 'Share'))),
-    cmtBox, h('div', { class: 'comments' }, form));
-  paintHead(); paintBody(); paint(); paintComments();
+      canShare && h('button', { type: 'button', onclick: () => openShare(p) }, ic('share'), h('span', {}, 'Share')), saveBtn),
+    cmtBox, h('div', { class: 'comments' }, replyChip, form));
+  paintHead(); paintBody(); paint(); paintSave(); paintComments();
   return root;
+}
+async function showReactors(p) {
+  const r = await act(() => api('GET', `/api/posts/${p.id}/reactions`)); if (!r) return;
+  let active = 'all';
+  const list = h('div', { class: 'reactors' }), tabs = h('div', { class: 'chips' });
+  const paintList = () => {
+    const rows = active === 'all' ? Object.values(r.by).flat() : r.by[active] || [];
+    fill(list, ...rows.map(u => h('div', { class: 'item', onclick: () => { closeModal(); openProfile(u.id); } }, avatar(u, 32), h('div', { class: 'grow' }, u.name))));
+    fill(tabs, h('button', { type: 'button', class: 'chip' + (active === 'all' ? ' on' : ''), onclick: () => { active = 'all'; paintList(); } }, `All ${r.total}`),
+      ...REACTS.filter(x => r.by[x[0]]).map(x => h('button', { type: 'button', class: 'chip' + (active === x[0] ? ' on' : ''), onclick: () => { active = x[0]; paintList(); } }, ic(x[1], 'sm'), ' ' + r.by[x[0]].length)));
+  };
+  paintList(); openModal(h('h3', {}, 'Reactions'), tabs, list, h('div', { class: 'acts' }, h('button', { onclick: closeModal }, 'Close')));
 }
 function openShare(p) {
   const ta = h('textarea', { rows: 3, placeholder: 'Say something about this…', maxlength: 1000 }), err = h('div', { class: 'error' });
   const aud = h('select', {}, h('option', { value: 'public' }, 'Public'), h('option', { value: 'friends' }, t('aud_friends')), h('option', { value: 'family' }, t('aud_family')));
-  openModal(h('h3', {}, 'Share this post'), ta, h('div', { class: 'row' }, aud), err,
+  const link = `${location.origin}/post/${p.id}`;
+  const linkRow = p.audience === 'public' && !p.group ? h('div', { class: 'acts' },
+    h('button', { type: 'button', onclick: async () => { try { await navigator.clipboard.writeText(link); toast('Link copied.'); } catch (_) { toast(link); } } }, ic('link'), h('span', {}, 'Copy link')),
+    h('a', { class: 'btn-like', href: 'https://wa.me/?text=' + encodeURIComponent(link), target: '_blank', rel: 'noopener noreferrer' }, ic('whatsapp'), h('span', {}, 'WhatsApp'))) : null;
+  openModal(h('h3', {}, 'Share this post'), ta, h('div', { class: 'row' }, aud), err, linkRow,
     h('div', { class: 'acts' }, h('button', { class: 'primary', onclick: async () => {
       const r = await act(() => api('POST', `/api/posts/${p.id}/share`, { text: ta.value, audience: aud.value }), err);
       if (r) { closeModal(); toast('Shared.'); if (curView === 'feed') loadPosts(true); }

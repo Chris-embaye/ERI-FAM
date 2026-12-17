@@ -54,7 +54,7 @@ module.exports = function register(ctx) {
   const userById = id => db.users.find(u => u.id === id);
   const isBlocked = (a, b) => db.blocks.some(x => (x.userId === a && x.blockedId === b) || (x.userId === b && x.blockedId === a));
   const pairKey = (a, b) => [a, b].sort().join('|');
-  const publicUser = u => ({ id: u.id, name: u.name, city: settingsOf(u).city, bio: settingsOf(u).bio, avatar: u.avatar ? '/api/avatars/' + u.avatar : null, cover: u.cover ? '/api/avatars/' + u.cover : null });
+  const publicUser = u => ({ id: u.id, name: u.name, city: ((settingsOf(u).privacy || {}).showCity === false ? '' : settingsOf(u).city), bio: settingsOf(u).bio, avatar: u.avatar ? '/api/avatars/' + u.avatar : null, cover: u.cover ? '/api/avatars/' + u.cover : null });
   const needBody = (res, cond, msg) => { if (!cond) { send(res, 400, { error: msg }); return false; } return true; };
 
   // ======================================================================
@@ -345,6 +345,7 @@ module.exports = function register(ctx) {
     if (isBlocked(user.id, target.id)) return send(res, 403, { error: 'You cannot contact this person.' });
     if (user.verified === false) return send(res, 403, { error: 'Please verify your email first (check your inbox).' });
     if (!settingsOf(target).discoverable && target.treeId !== user.treeId) return send(res, 403, { error: 'This person is not accepting requests.' });
+    if (target.treeId !== user.treeId && ctx.priv(target).allowRequests === 'nobody') return send(res, 403, { error: 'This person is not accepting requests.' });
     const ex = connectionStatus(user.id, target.id);
     if (ex) return send(res, 409, { error: ex.status === 'connected' ? 'You are already connected.' : 'A request is already pending.' });
     const pendingOut = db.connections.filter(c => c.fromId === user.id && c.status === 'pending').length;
@@ -426,7 +427,7 @@ module.exports = function register(ctx) {
     if (recent >= 30) return send(res, 429, { error: 'Slow down a little.' });
     const m = { id: uid(), from: user.id, to: params.uid, text, ts: Date.now(), read: false };
     db.messages.push(m); save();
-    if (ctx.push) ctx.push(params.uid, { type: 'message', from: user.id, name: user.name });
+    if (ctx.push) ctx.push(params.uid, { type: 'message', from: user.id, name: user.name, pref: ctx.notifPref(params.uid, 'message') });
     send(res, 200, { id: m.id, mine: true, text, ts: m.ts });
   });
 
