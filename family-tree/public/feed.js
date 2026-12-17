@@ -1,7 +1,7 @@
 'use strict';
 // Facebook-style home feed, composer, posts (likes / comments) and profile pages.
 
-let feedPhoto = null, feedOldest = null;
+let feedOldest = null;
 
 // ---------- sidebars ----------
 function renderSides() {
@@ -9,6 +9,8 @@ function renderSides() {
     h('button', { class: 'short', onclick: () => openProfile(me.id) }, avatar(me, 36), me.name),
     h('button', { class: 'short', onclick: () => showView('tree') }, h('span', { class: 'ic' }, ic('tree')), t('nav_tree')),
     h('button', { class: 'short', onclick: () => showView('discover') }, h('span', { class: 'ic' }, ic('users')), t('nav_find')),
+    h('button', { class: 'short', onclick: () => showView('groups') }, h('span', { class: 'ic' }, ic('users')), 'Groups'),
+    h('button', { class: 'short', onclick: () => showView('explore') }, h('span', { class: 'ic' }, ic('globe')), 'Explore'),
     h('button', { class: 'short', onclick: () => showView('events') }, h('span', { class: 'ic' }, ic('calendar')), 'Family events'),
     h('button', { class: 'short', onclick: () => showView('messages') }, h('span', { class: 'ic' }, ic('chat')), t('nav_messages')),
     h('button', { class: 'short', onclick: () => showView('settings') }, h('span', { class: 'ic' }, ic('settings')), t('settings')));
@@ -47,8 +49,8 @@ function renderSides() {
 
 // ---------- feed ----------
 function loadFeedView() {
-  $('comp-av').replaceChildren(avatar(me, 40));
-  paintAudience();
+  $('composer-host').replaceChildren(buildComposer({ onPosted: () => loadPosts(true) }));
+  loadStories();
   renderChecklist();
   renderSides();
   loadPosts(true);
@@ -61,68 +63,11 @@ async function loadPosts(reset) {
   posts.forEach(p => box.append(renderPost(p)));
   if (posts.length) feedOldest = posts[posts.length - 1].ts;
   $('more-posts').classList.toggle('hidden', posts.length < 20);
-  if (reset && !posts.length) box.append(h('div', { class: 'card empty-card' }, ic('chat', 'big'), h('b', {}, t('no_posts')), h('button', { class: 'primary', onclick: () => $('comp-text').focus() }, 'Write a post')));
+  if (reset && !posts.length) box.append(h('div', { class: 'card empty-card' }, ic('chat', 'big'), h('b', {}, t('no_posts')), h('button', { class: 'primary', onclick: () => document.querySelector('#composer-host textarea').focus() }, 'Write a post')));
 }
 $('more-posts').onclick = () => loadPosts(false);
 
-$('comp-photo').onchange = async e => {
-  const f = e.target.files[0];
-  if (!f) return;
-  feedPhoto = await shrinkImage(f);
-  $('comp-preview').src = feedPhoto; $('comp-preview').classList.remove('hidden');
-};
-$('comp-post').onclick = async () => {
-  const text = $('comp-text').value;
-  if (!text.trim() && !feedPhoto) return;
-  $('comp-post').disabled = true;
-  const ok = await act(() => api('POST', '/api/posts', { text, photo: feedPhoto, audience: $('comp-aud').value }), $('comp-error'));
-  $('comp-post').disabled = false;
-  if (ok) {
-    $('comp-text').value = ''; feedPhoto = null; $('comp-photo').value = ''; $('comp-preview').classList.add('hidden'); $('comp-error').textContent = '';
-    loadPosts(true);
-  }
-};
-
-function renderPost(p) {
-  const root = h('div', { class: 'card post' });
-  const likeBtn = h('button', {}, '');
-  const stats = h('span', {});
-  const cmtBox = h('div', { class: 'comments' });
-  const paint = () => {
-    likeBtn.replaceChildren(ic('like'), h('span', {}, p.liked ? t('liked') : t('like')));
-    likeBtn.className = p.liked ? 'on' : '';
-    stats.replaceChildren(...(p.likes ? [ic('like', 'sm'), ' ' + p.likes] : []));
-    cmtCount.textContent = p.commentCount ? `${p.commentCount} comment${p.commentCount === 1 ? '' : 's'}` : '';
-  };
-  const cmtCount = h('span', {});
-  const paintComments = () => cmtBox.replaceChildren(...p.comments.map(c => h('div', { class: 'cmt' }, avatar(c.author, 32),
-    h('div', {}, h('div', { class: 'cmt-bubble', dir: 'auto' }, h('b', { onclick: () => openProfile(c.author.id) }, c.author.name), c.text),
-      h('small', {}, ago(c.ts), (c.mine || p.mine) && h('button', { onclick: async () => { await act(() => api('DELETE', `/api/posts/${p.id}/comments/${c.id}`)); p.comments = p.comments.filter(x => x.id !== c.id); p.commentCount--; paintComments(); paint(); } }, t('delete')))))));
-  const input = h('input', { placeholder: t('comment_ph'), maxlength: 1000 });
-  const form = h('form', { class: 'cmt-form', onsubmit: async e => {
-    e.preventDefault();
-    if (!input.value.trim()) return;
-    const c = await act(() => api('POST', `/api/posts/${p.id}/comments`, { text: input.value }));
-    if (c) { p.comments.push(c); p.commentCount++; input.value = ''; paintComments(); paint(); }
-  } }, avatar(me, 32), input);
-
-  root.append(
-    h('div', { class: 'post-head' }, h('span', { style: 'cursor:pointer', onclick: () => openProfile(p.author.id) }, avatar(p.author, 40)),
-      h('div', { class: 'grow' }, h('b', { onclick: () => openProfile(p.author.id) }, p.author.name), h('small', { style: 'display:block' }, `${ago(p.ts)} · ${p.audience === 'friends' ? t('aud_friends') : t('aud_family')}`)),
-      !p.mine && h('button', { class: 'ghost-btn', title: 'Report this post', 'aria-label': 'Report this post', onclick: () => reportUser(p.author, p.id) }, ic('flag')),
-      p.mine && h('button', { class: 'ghost-btn', onclick: async () => { if (confirm('Delete this post?')) { await act(() => api('DELETE', '/api/posts/' + p.id)); root.remove(); } } }, ic('x'))),
-    p.text && h('div', { class: 'post-text', dir: 'auto' }, p.text),
-    p.photo ? h('img', { class: 'post-photo', src: p.photo, alt: 'Post photo', loading: 'lazy' }) : '',
-    h('div', { class: 'post-stats' }, stats, cmtCount),
-    h('div', { class: 'post-actions' }, likeBtn, h('button', { onclick: () => input.focus() }, ic('chat'), h('span', {}, t('comment')))),
-    cmtBox, h('div', { class: 'comments' }, form));
-  likeBtn.onclick = async () => {
-    const r = await act(() => api('POST', `/api/posts/${p.id}/like`));
-    if (r) { p.liked = r.liked; p.likes = r.likes; paint(); }
-  };
-  paint(); paintComments();
-  return root;
-}
+// composer, posts, stories, groups and Explore live in social.js
 
 // ---------- profiles ----------
 async function openProfile(userId) {
@@ -157,12 +102,14 @@ async function openProfile(userId) {
     if (r.canMessage) actions.append(h('button', { onclick: () => openChatWith(u) }, ic('chat'), h('span', {}, t('message'))));
     if (r.connection && r.connection.status === 'connected') actions.append(h('span', { class: 'tag ok' }, ic('check'), r.connection.kind || 'Connected'));
     else if (r.relation !== 'family') actions.append(connectBox(u, 'friend', r.connection));
+    actions.append(followButton(u, r.isFollowing, n => { const el = $('follow-count'); if (el) el.textContent = n; }));
     actions.append(h('button', { onclick: () => reportUser(u) }, 'Report / block'));
   }
   const about = h('div', { class: 'card' }, h('b', {}, t('about')),
     u.bio && h('div', {}, u.bio), u.city && h('div', { class: 'with-ic' }, ic('pin'), u.city),
     r.relation !== 'self' && h('div', {}, h('span', { class: 'pill' }, r.relation === 'family' ? 'Family' : r.relation === 'connected' ? 'Connected' : 'Eri-Fam member')),
     r.treePeople ? h('div', { class: 'muted' }, `${r.treePeople} people in the family tree`) : null,
+    h('div', { class: 'muted' }, h('b', { id: 'follow-count' }, String(r.followers || 0)), ' followers · ', h('b', {}, String(r.followingCount || 0)), ' following'),
     r.mutual.length ? h('div', {}, h('b', { class: 'muted' }, 'You both: '), r.mutual.map(m => m.name).join(' · ')) : null,
     ...r.history.map(x => h('div', { class: 'muted with-ic' }, ic(x.kind === 'school' ? 'school' : 'building'), `${x.name}${x.city ? ', ' + x.city : ''} ${years(x.fromYear, x.toYear)}`)));
   const postsBox = h('div', { class: 'col' });
@@ -174,13 +121,6 @@ async function openProfile(userId) {
   const posts = await api('GET', `/api/feed?author=${u.id}`).catch(() => []);
   postsBox.replaceChildren(...(posts.length ? posts.map(renderPost) : [h('div', { class: 'card muted' }, t('no_posts'))]));
 }
-
-// ---------- audience hint under the composer ----------
-function paintAudience() {
-  $('aud-hint').textContent = $('comp-aud').value === 'friends'
-    ? 'Visible to your family and the people you are connected with.' : 'Only people in your family tree can see this.';
-}
-$('comp-aud').onchange = paintAudience;
 
 // ---------- "Get started" checklist for new accounts ----------
 async function renderChecklist() {

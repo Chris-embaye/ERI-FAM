@@ -3,7 +3,7 @@
 // Relies on globals from app.js (h, api, act, $, me, people, selectedId, select, loadPeople, renderPanel, fit, avatar, ...).
 
 let curView = 'feed', activeChat = null, pollTimer = null, pendingSelect = null;
-const VIEWS = ['feed', 'tree', 'discover', 'messages', 'alerts', 'profile', 'settings', 'events', 'memorial', 'admin'];
+const VIEWS = ['feed', 'tree', 'discover', 'messages', 'alerts', 'profile', 'settings', 'events', 'memorial', 'admin', 'groups', 'group', 'explore'];
 
 function initExtras() {
   if (!initExtras.done) {
@@ -45,6 +45,7 @@ function initExtras() {
     pollTimer = setInterval(poll, 30000); // fallback; live updates arrive over the stream
     setTheme(localStorage.getItem('theme') === 'dark');
     if (window.initV4) initV4();
+    if (window.initSocial) initSocial();
   }
   renderChrome();
   const flash = sessionStorage.getItem('flash');

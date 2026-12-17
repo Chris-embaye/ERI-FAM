@@ -118,3 +118,12 @@ Put it behind HTTPS (Caddy, nginx, Cloud Run, Fly.io…) and set `NODE_ENV=produ
 | Keyboard / screen reader | family tree | Tab into the tree, arrow keys move between relatives, Enter opens a person. Each person has a spoken label. |
 
 New environment variables: `ADMIN_EMAIL`, `DIGEST` (`1` to force the digest on, `0` to force it off), `BASE_URL` (used for links in emails).
+
+## Social features (v5)
+
+- **Richer posts:** up to 6 photos or one video (mp4/webm, max 20 MB) per post, edit after posting, clickable `#hashtags`, `@mentions` of family and connections (they get a notification), five reactions (like, love, celebrate, sad, candle), and sharing a public post to your own feed. Audience is Family, Friends or Public.
+- **Groups:** public or private groups (village, school, neighborhood). Roles are owner, admin and member. Private groups are invisible to non-members; people join by admin invitation or by asking and being approved. Group posts are only visible to members.
+- **Stories:** photo, video or text stories that disappear after 24 hours, with a viewer list and per-story audience.
+- **Follow and Explore:** follow anyone with a public post. Explore shows public posts, trending hashtags from the last 7 days and people to follow.
+- **Limits:** no new environment variables. Uploads go through `/api/upload/photo` and `/api/upload/video` and unused uploads are purged after 24 hours. Videos are stored as-is (no transcoding or thumbnails) in the same file store as photos, so for many videos use object storage. No group chat yet. Still a single-instance app.
+- Tests: `node test-v5.js`.

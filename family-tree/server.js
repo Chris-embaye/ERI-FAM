@@ -301,6 +301,7 @@ require('./extra')(ctx);
 require('./more')(ctx);
 require('./webpush').register(ctx);
 require('./v4')(ctx);
+require('./v5')(ctx);
 
 // ---------- static files ----------
 const MIME = { '.webmanifest': 'application/manifest+json', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8' };
@@ -344,13 +345,14 @@ const server = http.createServer(async (req, res) => {
       if (r.method !== req.method) continue;
       const m = r.re.exec(url.pathname);
       if (!m) continue;
-      if (req.method !== 'GET' && req.method !== 'DELETE' && !/application\/json/.test(req.headers['content-type'] || ''))
+      const upload = r.raw && req.method === 'POST'; // raw uploads (video) are streamed by the handler itself
+      if (req.method !== 'GET' && req.method !== 'DELETE' && !upload && !/application\/json/.test(req.headers['content-type'] || ''))
         return send(res, 415, { error: 'Content-Type must be application/json.' });
       if (['/api/login', '/api/signup', '/api/forgot', '/api/reset'].includes(url.pathname) && limited(req, 'auth', 20, 5 * 60e3))
         return send(res, 429, { error: 'Too many attempts. Try again in a few minutes.' });
       const user = currentUser(req);
       if (r.auth && !user) return send(res, 401, { error: 'Please log in.' });
-      const body = req.method === 'GET' || req.method === 'DELETE' ? {} : await readBody(req);
+      const body = req.method === 'GET' || req.method === 'DELETE' || upload ? {} : await readBody(req);
       return await r.handler(req, res, { user, body, params: m.groups || {}, query: url.searchParams });
     }
     send(res, 404, { error: 'Not found.' });

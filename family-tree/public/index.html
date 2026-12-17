@@ -51,6 +51,10 @@
 <symbol id="i-share" viewBox="0 0 24 24"><circle cx="6" cy="12" r="2.3"/><circle cx="18" cy="6" r="2.3"/><circle cx="18" cy="18" r="2.3"/><path d="m8 11 8-4M8 13l8 4"/></symbol>
 <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 4 2.8 19.5h18.4L12 4Z"/><path d="M12 10v4.5M12 17v.2"/></symbol>
 <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></symbol>
+<symbol id="i-video" viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10.5 5-3v9l-5-3"/></symbol>
+<symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4ZM13.5 6.5l4 4"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+<symbol id="i-hash" viewBox="0 0 24 24"><path d="M5 9h14M5 15h14M10 4 8 20M16 4l-2 16"/></symbol>
 <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
 <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20.5s-8-4.7-8-10.5A4.5 4.5 0 0 1 12 7.5a4.5 4.5 0 0 1 8 2.5c0 5.8-8 10.5-8 10.5Z"/></symbol>
 </defs></svg>
@@ -116,6 +120,8 @@
         <label class="menu-row"><svg class="i" aria-hidden="true"><use href="#i-globe"/></svg><span data-i18n="language"></span>
           <select class="lang-select" id="lang-sel"><option value="en">English</option><option value="ti">ትግርኛ</option><option value="ar">العربية</option></select></label>
         <button id="m-events" class="menu-row"><svg class="i" aria-hidden="true"><use href="#i-calendar"/></svg><span>Family events</span></button>
+        <button id="m-groups" class="menu-row"><svg class="i" aria-hidden="true"><use href="#i-users"/></svg><span>Groups</span></button>
+        <button id="m-explore" class="menu-row"><svg class="i" aria-hidden="true"><use href="#i-globe"/></svg><span>Explore</span></button>
         <button id="m-admin" class="menu-row hidden"><svg class="i" aria-hidden="true"><use href="#i-flag"/></svg><span>Moderation</span></button>
         <button id="theme-toggle" class="menu-row"></button>
         <button id="m-install" class="menu-row hidden"><svg class="i" aria-hidden="true"><use href="#i-download"/></svg><span>Install app</span></button>
@@ -137,19 +143,8 @@
         <aside class="side-left" id="feed-left"></aside>
         <section class="feed-center">
           <div id="checklist"></div>
-          <div id="composer" class="card">
-            <div class="comp-top"><span id="comp-av"></span><textarea id="comp-text" rows="2" data-i18n-ph="composer_ph"></textarea></div>
-            <img id="comp-preview" class="hidden" alt="">
-            <div id="comp-error" class="error"></div>
-            <div class="comp-bar">
-              <label class="ghost-btn" for="comp-photo"><svg class="i" aria-hidden="true"><use href="#i-image"/></svg><span data-i18n="photo"></span></label>
-              <input type="file" id="comp-photo" accept="image/png,image/jpeg,image/webp" class="hidden">
-              <select id="comp-aud"><option value="family" data-i18n="aud_family">Family</option><option value="friends" data-i18n="aud_friends">Family &amp; friends</option></select>
-              <span class="spacer"></span>
-              <button id="comp-post" class="primary" data-i18n="post"></button>
-            </div>
-            <small id="aud-hint" class="muted"></small>
-          </div>
+          <div id="stories"></div>
+          <div id="composer-host"></div>
           <div id="posts"></div>
           <button id="more-posts" class="ghost-btn hidden" data-i18n="more"></button>
         </section>
@@ -287,6 +282,10 @@
     </div>
 
     <!-- Memorial -->
+    <div class="page view hidden" id="view-groups"><div class="page-head"><h2>Groups</h2><button class="primary" id="new-group">Create a group</button></div>
+      <input id="group-q" type="search" placeholder="Search groups…" maxlength="60"><div id="groups-body"></div></div>
+    <div class="page view hidden" id="view-group"><div id="group-body"></div></div>
+    <div class="page view hidden" id="view-explore"><div id="explore-body"></div></div>
     <div class="page view hidden" id="view-admin"><h2>Moderation</h2><div id="admin-body"></div></div>
     <div class="page view hidden" id="view-memorial"><div id="memorial-body"></div></div>
 
@@ -346,5 +345,6 @@
 <script src="/extras.js"></script>
 <script src="/feed.js"></script>
 <script src="/v4.js"></script>
+<script src="/social.js"></script>
 </body>
 </html>

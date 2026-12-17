@@ -106,56 +106,35 @@ module.exports = function register(ctx) {
     if (!author) return false;
     if (author.id === viewer.id) return true;
     if (isBlocked(viewer.id, author.id)) return false;
+    if (post.groupId) return !!(ctx.canSeeGroup && ctx.canSeeGroup(viewer, post.groupId));
     if (author.treeId === viewer.treeId) return true;
+    if (post.audience === 'public') return true;
     return post.audience === 'friends' && connected(viewer.id, author.id);
   }
   ctx.canSeePost = canSeePost;
+  // (set below, once fmtPost is defined)
 
   const fmtComment = (c, viewer) => ({ id: c.id, author: publicUser(userById(c.authorId)), text: c.text, ts: c.ts, mine: c.authorId === viewer.id });
   function fmtPost(p, viewer) {
     const visible = p.comments.filter(c => userById(c.authorId) && !isBlocked(viewer.id, c.authorId));
-    return { id: p.id, author: publicUser(userById(p.authorId)), text: p.text, photo: p.photo ? '/api/photos/' + p.photo : null,
+    const base = { id: p.id, author: publicUser(userById(p.authorId)), text: p.text, photo: p.photo ? '/api/photos/' + p.photo : null,
       audience: p.audience, ts: p.ts, likes: p.likes.length, liked: p.likes.includes(viewer.id), mine: p.authorId === viewer.id,
       commentCount: visible.length, comments: visible.slice(-30).map(c => fmtComment(c, viewer)) };
+    return ctx.decoratePost ? ctx.decoratePost(p, viewer, base) : base;
   }
 
+  ctx.fmtPost = fmtPost;
   route('GET', '/api/feed', async (req, res, { user, query }) => {
     const before = Number(query.get('before')) || Infinity;
-    const author = query.get('author');
-    const posts = db.posts.filter(p => p.ts < before && (!author || p.authorId === author) && canSeePost(user, p))
+    const author = query.get('author'), tag = String(query.get('tag') || '').toLowerCase(), group = query.get('group');
+    const home = !author && !tag && !group; // the home feed only shows people and groups you belong to; profiles, hashtags and group pages show everything you may see
+    const posts = db.posts.filter(p => p.ts < before && (!author || p.authorId === author) && (!tag || (p.tags || []).includes(tag)) && (!group || p.groupId === group)
+        && canSeePost(user, p) && (!home || !ctx.inHomeFeed || ctx.inHomeFeed(user, p)))
       .sort((a, b) => b.ts - a.ts).slice(0, 20);
     send(res, 200, posts.map(p => fmtPost(p, user)));
   });
 
-  route('POST', '/api/posts', async (req, res, { user, body }) => {
-    const text = clean(body.text, 3000);
-    if (!text && !body.photo) return send(res, 400, { error: 'Write something or add a photo.' });
-    if (db.posts.filter(p => p.authorId === user.id && Date.now() - p.ts < 3600e3).length >= 20) return send(res, 429, { error: 'You are posting very quickly. Try again later.' });
-    let photo = null;
-    if (body.photo) { const r = await saveImage(body.photo); if (r.error) return send(res, 400, { error: r.error }); photo = r.file; }
-    const p = { id: uid(), authorId: user.id, text, photo, audience: body.audience === 'friends' ? 'friends' : 'family', ts: Date.now(), likes: [], comments: [] };
-    db.posts.push(p); save();
-    send(res, 200, fmtPost(p, user));
-  });
-
-  route('DELETE', '/api/posts/:id', async (req, res, { user, params }) => {
-    const p = db.posts.find(x => x.id === params.id && x.authorId === user.id);
-    if (!p) return send(res, 404, { error: 'Not found.' });
-    removeFile(p.photo); db.posts = db.posts.filter(x => x !== p); save();
-    send(res, 200, { ok: true });
-  });
-
-  route('POST', '/api/posts/:id/like', async (req, res, { user, params }) => {
-    const p = db.posts.find(x => x.id === params.id);
-    if (!p || !canSeePost(user, p)) return send(res, 404, { error: 'Not found.' });
-    const i = p.likes.indexOf(user.id);
-    if (i >= 0) p.likes.splice(i, 1);
-    else {
-      p.likes.push(user.id);
-      if (p.authorId !== user.id) notify(p.authorId, 'like', `${user.name} liked your post.`, 'feed');
-    }
-    save(); send(res, 200, { liked: i < 0, likes: p.likes.length });
-  });
+  // creating, editing, deleting, reacting to and sharing posts lives in v5.js
 
   route('POST', '/api/posts/:id/comments', async (req, res, { user, params, body }) => {
     const p = db.posts.find(x => x.id === params.id);
@@ -184,7 +163,7 @@ module.exports = function register(ctx) {
     const u = userById(params.id);
     if (!u || (u.id !== user.id && isBlocked(user.id, u.id))) return send(res, 404, { error: 'Profile not found.' });
     const relation = u.id === user.id ? 'self' : u.treeId === user.treeId ? 'family' : connected(user.id, u.id) ? 'connected' : 'none';
-    if (relation === 'none' && !settingsOf(u).discoverable) return send(res, 404, { error: 'Profile not found.' });
+    if (relation === 'none' && !settingsOf(u).discoverable && !(ctx.knowsPublicly && ctx.knowsPublicly(user, u))) return send(res, 404, { error: 'Profile not found.' });
     const theirs = db.history.filter(h => h.userId === u.id);
     const mine = db.history.filter(h => h.userId === user.id);
     const mutual = relation === 'self' ? [] : theirs.filter(t => mine.some(m => m.kind === t.kind && textSim(m.name, t.name) >= 0.85))
@@ -196,6 +175,7 @@ module.exports = function register(ctx) {
       history: relation === 'none' ? [] : theirs.map(h => ({ kind: h.kind, name: h.name, city: h.city, fromYear: h.fromYear, toYear: h.toYear })),
       treePeople: relation === 'self' || relation === 'family' ? treePeople(u.treeId).length : null,
       joined: u.createdAt || null,
+      ...(ctx.followInfo ? ctx.followInfo(user, u) : {}),
     });
   });
 
@@ -254,7 +234,7 @@ module.exports = function register(ctx) {
   });
 
   ctx.deleteHooks.push(user => {
-    db.posts.filter(p => p.authorId === user.id).forEach(p => removeFile(p.photo));
+    db.posts.filter(p => p.authorId === user.id).forEach(p => ctx.removePostMedia ? ctx.removePostMedia(p) : removeFile(p.photo));
     db.posts = db.posts.filter(p => p.authorId !== user.id);
     db.posts.forEach(p => { p.likes = p.likes.filter(x => x !== user.id); p.comments = p.comments.filter(c => c.authorId !== user.id); });
     db.tokens = db.tokens.filter(t => t.userId !== user.id);

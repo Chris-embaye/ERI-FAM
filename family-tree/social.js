@@ -506,8 +506,8 @@ module.exports = function register(ctx) {
 
   route('GET', '/api/photos/:file', async (req, res, { user, params }) => {
     const m = db.memories.find(x => x.photo === params.file);
-    const post = !m && db.posts.find(x => x.photo === params.file);
-    const allowed = m ? m.treeId === user.treeId : post && ctx.canSeePost && ctx.canSeePost(user, post);
+    const post = !m && db.posts.find(x => x.photo === params.file || (x.photos || []).includes(params.file));
+    const allowed = m ? m.treeId === user.treeId : post ? ctx.canSeePost && ctx.canSeePost(user, post) : !!(ctx.mediaAllowed && ctx.mediaAllowed(user, params.file));
     if (!allowed) return send(res, 404, { error: 'Not found.' });
     const type = { png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp' }[path.extname(params.file).slice(1)];
     const buf = await files.get(params.file);

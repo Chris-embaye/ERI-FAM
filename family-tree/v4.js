@@ -169,7 +169,7 @@ module.exports = function register(ctx) {
     const action = String(body.action || '');
     if (action === 'delete-post') {
       const post = r.postId && db.posts.find(p => p.id === r.postId);
-      if (post) { ctx.removeFile(post.photo); db.posts = db.posts.filter(p => p !== post); }
+      if (post) { ctx.removePostMedia ? ctx.removePostMedia(post) : ctx.removeFile(post.photo); db.posts = db.posts.filter(p => p !== post); }
     } else if (action === 'suspend') {
       const t = userById(r.targetId);
       if (t && ctx.isAdmin(t)) return send(res, 400, { error: 'You cannot suspend an administrator.' });
