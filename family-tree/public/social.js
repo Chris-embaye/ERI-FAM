@@ -57,6 +57,7 @@ function openLightbox(urls, i = 0) {
 // ---------- composer ----------
 function buildComposer({ groupId = null, onPosted, placeholder } = {}) {
   const st = { photos: [], video: null, mentions: new Map() };
+  const pb = pollBuilder();
   const ta = h('textarea', { rows: 2, placeholder: placeholder || t('composer_ph'), maxlength: 3000 });
   const strip = h('div', { class: 'comp-strip' }), err = h('div', { class: 'error' }), hint = h('small', { class: 'muted' });
   const box = h('div', { class: 'mention-box hidden', role: 'listbox' });
@@ -103,15 +104,16 @@ function buildComposer({ groupId = null, onPosted, placeholder } = {}) {
     if (!ta.value.trim() && !st.photos.length && !st.video) return;
     postBtn.disabled = true;
     const mentions = [...st.mentions].filter(([, name]) => ta.value.includes('@' + name)).map(([id]) => id);
-    const ok = await act(() => api('POST', '/api/posts', { text: ta.value, photos: st.photos.map(p => p.file), video: st.video && st.video.file, audience: aud.value, mentions, groupId }), err);
+    const ok = await act(() => api('POST', '/api/posts', { text: ta.value, photos: st.photos.map(p => p.file), video: st.video && st.video.file, audience: aud.value, mentions, groupId, poll: pb.value() }), err);
     postBtn.disabled = false;
-    if (ok) { ta.value = ''; st.photos = []; st.video = null; st.mentions.clear(); paintStrip(); err.textContent = ''; if (onPosted) onPosted(ok); }
+    if (ok) { ta.value = ''; st.photos = []; st.video = null; st.mentions.clear(); pb.clear(); paintStrip(); err.textContent = ''; if (onPosted) onPosted(ok); }
   };
   return h('div', { class: 'card', id: groupId ? null : 'composer' },
-    h('div', { class: 'comp-top' }, avatar(me, 40), h('div', { class: 'grow', style: 'position:relative' }, ta, box)), strip, err,
+    h('div', { class: 'comp-top' }, avatar(me, 40), h('div', { class: 'grow', style: 'position:relative' }, ta, box)), strip, pb.el, err,
     h('div', { class: 'comp-bar' },
       h('button', { class: 'ghost-btn', type: 'button', onclick: () => photoIn.click() }, ic('image'), h('span', {}, t('photo'))), photoIn,
-      h('button', { class: 'ghost-btn', type: 'button', onclick: () => videoIn.click() }, ic('video'), h('span', {}, 'Video')), videoIn, emojiButton(() => ta),
+      h('button', { class: 'ghost-btn', type: 'button', onclick: () => videoIn.click() }, ic('video'), h('span', {}, 'Video')), videoIn,
+      h('button', { class: 'ghost-btn', type: 'button', onclick: e => { const on = pb.toggle(); e.currentTarget.classList.toggle('on', on); } }, ic('poll'), h('span', {}, 'Poll')), emojiButton(() => ta),
       ...(groupId ? [] : [aud]), h('span', { class: 'spacer' }), postBtn), hint);
 }
 
@@ -198,6 +200,7 @@ function renderPost(p, { onRemove } = {}) {
 
   const paintBody = () => fill(body,
     p.text && h('div', { class: 'post-text', dir: 'auto' }, ...richText(p.text, p.mentions)),
+    p.poll && renderPoll(p),
     mediaGrid(p), p.video && h('video', { class: 'post-video', src: p.video, controls: 'controls', preload: 'metadata', playsinline: 'playsinline' }),
     p.shared && (p.shared.unavailable ? h('div', { class: 'shared muted' }, 'This post is no longer available.')
       : h('div', { class: 'shared' }, h('div', { class: 'post-head' }, h('span', { style: 'cursor:pointer', onclick: () => openProfile(p.shared.author.id) }, avatar(p.shared.author, 32)),
@@ -418,8 +421,29 @@ async function openGroup(id) {
   if (g.role === 'member' || admin) main.push(buildComposer({ groupId: id, placeholder: `Write something to ${g.name}…`, onPosted: () => pl.load(true) }));
   const pl = postList(b => withBefore('/api/feed?group=' + id, b), { empty: g.canSee ? 'No posts yet. Start the conversation!' : 'Join this group to see its posts.' });
   if (g.canSee) main.push(pl.el); else main.push(h('div', { class: 'card muted with-ic' }, ic('lock'), ' This is a private group. Posts are visible to members only.'));
-  root.replaceChildren(head, h('div', { class: 'group-cols' }, h('div', { class: 'col' }, ...main), h('div', { class: 'col' }, ...side)));
+  const postsCol = h('div', {}, ...main);
+  const isMem = g.role === 'member' || g.role === 'owner' || g.role === 'admin';
+  let chat = null, tab = 'posts';
+  const tabPosts = h('button', { type: 'button', role: 'tab', class: 'on' }, ic('hash'), h('span', {}, 'Posts'));
+  const chatBadge = h('i', { class: 'badge-n hidden', style: 'position:static;margin-inline-start:6px' });
+  const tabChat = h('button', { type: 'button', role: 'tab' }, ic('chat'), h('span', {}, 'Chat'), chatBadge);
+  const chatCol = h('div', { class: 'hidden' });
+  groupTabHook = gid => { if (gid === id) paintBadge(); else refreshSummary(); };
+  const paintBadge = async () => { const u = await api('GET', '/api/group-chat/unread').catch(() => null); const n = u && tab !== 'chat' ? (u.groups[id] || 0) : 0; chatBadge.textContent = n; chatBadge.classList.toggle('hidden', !n); refreshSummary(); };
+  const show = which => {
+    tab = which; tabPosts.classList.toggle('on', which === 'posts'); tabChat.classList.toggle('on', which === 'chat');
+    tabPosts.setAttribute('aria-selected', String(which === 'posts')); tabChat.setAttribute('aria-selected', String(which === 'chat'));
+    postsCol.classList.toggle('hidden', which !== 'posts'); chatCol.classList.toggle('hidden', which !== 'chat');
+    if (which === 'chat' && !chat) { chat = groupChat(g, { onUnreadChange: paintBadge }); chatCol.append(chat.el); } else if (which === 'chat') chat.load(false);
+    if (which === 'posts' && chat) chat.stop();
+    if (which === 'chat') activeGroupChat = chat;
+    paintBadge();
+  };
+  tabPosts.onclick = () => show('posts'); tabChat.onclick = () => show('chat');
+  const tabs = isMem ? [h('div', { class: 'gtabs', role: 'tablist' }, tabPosts, tabChat)] : [];
+  root.replaceChildren(head, h('div', { class: 'group-cols' }, h('div', { class: 'col' }, ...tabs, postsCol, chatCol), h('div', { class: 'col' }, ...side)));
   if (g.canSee) pl.load(true);
+  if (isMem) paintBadge();
 }
 function openEditGroup(g, done) {
   const name = h('input', { value: g.name, maxlength: 80 }), desc = h('textarea', { rows: 3, maxlength: 500 }, g.description || ''), err = h('div', { class: 'error' });

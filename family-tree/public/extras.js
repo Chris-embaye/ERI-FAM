@@ -95,7 +95,7 @@ async function refreshSummary() {
   try {
     const s = await api('GET', '/api/summary');
     const set = (id, n) => { const b = $(id); b.textContent = n; b.classList.toggle('hidden', !n); };
-    set('b-messages', s.messages); set('b-alerts', s.requests + s.notifications);
+    set('b-messages', s.messages + (s.groupChat || 0)); set('b-alerts', s.requests + s.notifications);
     $('dup-bar').classList.toggle('hidden', !s.duplicates || curView !== 'tree');
     $('dup-text').textContent = `${s.duplicates} possible duplicate${s.duplicates === 1 ? '' : 's'} in your tree`;
     return s;
@@ -423,7 +423,8 @@ function startStream() {
     if (d.type === 'message') {
       if (curView === 'messages') { await loadChats(true); if (activeChat === d.from) await loadThread(true); }
       if (document.hidden || activeChat !== d.from || curView !== 'messages') deviceNotify(`New message from ${d.name}`, 'Open Eri-Fam to reply');
-    } else if (d.type === 'notify' && curView === 'alerts') loadAlerts();
+    } else if (d.type === 'groupmsg') { onGroupMessage(d); }
+    else if (d.type === 'notify' && curView === 'alerts') loadAlerts();
     else if (d.type === 'notify' && document.hidden) deviceNotify('Eri-Fam', 'You have a new notification');
   };
 }

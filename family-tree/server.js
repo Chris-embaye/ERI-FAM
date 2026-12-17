@@ -305,6 +305,7 @@ require('./webpush').register(ctx);
 require('./v4')(ctx);
 require('./v5')(ctx);
 require('./v6')(ctx);
+require('./v7')(ctx);
 
 // ---------- static files ----------
 const MIME = { '.webmanifest': 'application/manifest+json', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8' };

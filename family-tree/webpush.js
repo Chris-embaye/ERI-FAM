@@ -106,11 +106,12 @@ function register(ctx) {
   const live = ctx.push;
   ctx.push = (userId, event) => {
     const p = event.pref || {}; // Settings → Notifications: in-app (live) and device push are chosen separately
-    if (live && (event.type === 'message' || p.app !== false)) live(userId, event);
+    if (live && (event.type === 'message' || event.type === 'groupmsg' || p.app !== false)) live(userId, event);
     if (p.push === false) return;
     if (ctx.hasStream && ctx.hasStream(userId)) return;
     if (!db.pushSubs.some(s => s.userId === userId)) return;
     if (event.type === 'message') pushTo(userId, { title: `New message from ${event.name}`, body: 'Open Eri-Fam to reply', tag: 'msg-' + event.from, url: '/' });
+    else if (event.type === 'groupmsg') pushTo(userId, { title: event.name, body: `${event.from} sent a message`, tag: 'grp-' + event.groupId, url: '/' });
     else if (event.type === 'notify' && event.text) pushTo(userId, { title: 'Eri-Fam', body: event.text, tag: 'notify', url: '/' });
   };
 }

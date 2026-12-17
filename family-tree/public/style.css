@@ -574,3 +574,60 @@ html.reduce-motion *,html.reduce-motion *::before,html.reduce-motion *::after{an
 @media (max-width:640px){.set-row{flex-direction:column;align-items:stretch}.set-row select,.set-row input:not([type=checkbox]){max-width:none}.set-row.check{flex-direction:row;align-items:center}}
 .set-nav .chip{white-space:nowrap;flex:none}
 .set-card,#set-form,#security-card,#sec-data{scroll-margin-top:72px}
+
+/* polls */
+.poll-builder{border:1px solid var(--line);border-radius:var(--r-sm);padding:10px;margin:8px 0;display:grid;gap:8px}
+.poll-builder.hidden{display:none}
+.poll-row{display:flex;gap:6px;align-items:center}
+.poll-row input{flex:1;min-width:0}
+.poll-meta{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.poll-meta .check-row{display:flex;align-items:center;gap:6px;font-size:.88rem}
+.poll-meta .check-row input{width:auto;margin:0}
+.comp-bar .ghost-btn.on{color:var(--pri);background:var(--input)}
+.poll{display:grid;gap:6px;margin:8px 0 4px}
+.poll-opt{all:unset;box-sizing:border-box;position:relative;display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:var(--r-sm);cursor:pointer;overflow:hidden;background:var(--card)}
+.poll-opt:hover:not([disabled]){border-color:var(--pri)}
+.poll-opt[disabled]{cursor:default}
+.poll-opt:focus-visible{outline:2px solid var(--pri);outline-offset:2px}
+.poll-opt.mine{border-color:var(--pri)}
+.poll-bar{position:absolute;inset-block:0;inset-inline-start:0;background:color-mix(in srgb,var(--pri) 14%,transparent);transition:width .25s ease;pointer-events:none}
+.poll-opt.mine .poll-bar{background:color-mix(in srgb,var(--pri) 24%,transparent)}
+.poll-mark{position:relative;width:20px;height:20px;border-radius:50%;border:2px solid var(--mut);flex:none;display:grid;place-items:center}
+.poll-opt.mine .poll-mark{background:var(--pri);border-color:var(--pri);color:var(--on-pri)}
+.poll-mark .i{width:12px;height:12px;margin:0;color:inherit}
+.poll-text{position:relative;flex:1;min-width:0;overflow-wrap:anywhere}
+.poll-count{position:relative;font-size:.82rem;color:var(--mut);white-space:nowrap}
+.poll-foot{display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:.84rem;color:var(--mut)}
+
+/* group chat */
+.gtabs{display:flex;gap:4px;margin-bottom:10px;border-bottom:1px solid var(--line)}
+.gtabs button{all:unset;cursor:pointer;display:flex;align-items:center;gap:6px;padding:10px 14px;font-weight:600;color:var(--mut);border-bottom:3px solid transparent;margin-bottom:-1px}
+.gtabs button.on{color:var(--pri);border-bottom-color:var(--pri)}
+.gtabs button:focus-visible{outline:2px solid var(--pri);border-radius:6px}
+.gc{padding:0;display:flex;flex-direction:column;height:min(70vh,640px);overflow:hidden}
+.gc-head{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.gc-list{flex:1;overflow-y:auto;padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+.gc-msg{display:flex;gap:8px;align-items:flex-end;max-width:85%;align-self:flex-start}
+.gc-msg.mine{align-self:flex-end;flex-direction:row-reverse}
+.gc-av{cursor:pointer;flex:none}
+.gc-body{background:var(--input);border-radius:16px;padding:7px 12px;min-width:0}
+.gc-msg.mine .gc-body{background:var(--pri);color:var(--on-pri)}
+.gc-msg.mine a{color:inherit;text-decoration:underline}
+.gc-name{font-size:.8rem;display:block;cursor:pointer}
+.gc-text{overflow-wrap:anywhere;white-space:pre-wrap}
+.gc-meta{display:flex;gap:10px;opacity:.75;font-size:.72rem;margin-top:2px}
+.gc-meta .link-btn{all:unset;cursor:pointer;text-decoration:underline}
+.gc-form{display:flex;gap:8px;align-items:flex-end;padding:10px 12px;border-top:1px solid var(--line)}
+.gc-form textarea{flex:1;resize:none;min-height:40px;max-height:120px}
+.gc > .error{padding:0 14px}
+@media (max-width:700px){.gc{height:calc(100vh - 260px)}.gc-msg{max-width:92%}}
+
+.group-cols .col .card.item{flex-wrap:wrap}
+.group-cols .col .card.item .grow,.group-cols .col .card.item > div:first-child{min-width:0}
+.post .poll{padding:0 16px 8px}
+.post .poll-foot{padding:2px 0}
+.gc-meta .link-btn{margin-inline-start:2px}
+.gc-msg.mine .gc-meta{opacity:.9}
+.group-head .grow{flex:1 1 220px;min-width:0}
+.group-head .acts{flex-wrap:wrap}
+@media (max-width:700px){.group-head{align-items:flex-start}.group-head .g-ic.big{width:56px;height:56px}}

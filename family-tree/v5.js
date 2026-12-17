@@ -121,7 +121,7 @@ module.exports = function register(ctx) {
     if (body.privacy === 'public' || body.privacy === 'private') g.privacy = body.privacy;
     save(); send(res, 200, fmtGroup(g, user));
   });
-  const dropGroup = g => { db.posts.filter(p => p.groupId === g.id).forEach(ctx.removePostMedia); db.posts = db.posts.filter(p => p.groupId !== g.id); db.groups = db.groups.filter(x => x !== g); };
+  const dropGroup = g => { ctx.dropGroupChat && ctx.dropGroupChat(g); db.posts.filter(p => p.groupId === g.id).forEach(ctx.removePostMedia); db.posts = db.posts.filter(p => p.groupId !== g.id); db.groups = db.groups.filter(x => x !== g); };
   route('DELETE', '/api/groups/:id', async (req, res, { user, params }) => {
     const g = groupById(params.id);
     if (!g || g.ownerId !== user.id) return send(res, 404, { error: 'Group not found.' });
@@ -253,11 +253,13 @@ module.exports = function register(ctx) {
     if (Array.isArray(body.photos) && body.photos.length) { const r = takeUploads(user, body.photos, 'photo', 6); if (r.error) return send(res, 400, r); photos = r.list; }
     if (body.video) { const r = takeUploads(user, body.video, 'video', 1); if (r.error) return send(res, 400, r); video = r.list[0] || null; }
     if (body.photo && !photos.length) { const r = await saveImage(body.photo); if (r.error) return send(res, 400, { error: r.error }); photos = [r.file]; }
+    let poll = null;
+    if (body.poll) { const r = ctx.parsePoll ? ctx.parsePoll(body.poll) : { error: 'Polls are not available.' }; if (r.error) return send(res, 400, r); if (!text) return send(res, 400, { error: 'Write the poll question first.' }); poll = r.poll; }
     if (!text && !photos.length && !video) return send(res, 400, { error: 'Write something or add a photo.' });
     if (db.posts.filter(p => p.authorId === user.id && Date.now() - p.ts < HOUR).length >= 20) return send(res, 429, { error: 'You are posting very quickly. Try again later.' });
     const audience = group ? 'group' : ['friends', 'public'].includes(body.audience) ? body.audience : 'family';
     const p = { id: uid(), authorId: user.id, text, photo: photos[0] || null, photos, video, audience, ts: Date.now(), likes: [], comments: [], reactions: {},
-      tags: tagsOf(text), mentions: mentionIds(user, body.mentions, text, group), ...(group ? { groupId: group.id } : {}) };
+      tags: tagsOf(text), mentions: mentionIds(user, body.mentions, text, group), ...(poll ? { poll } : {}), ...(group ? { groupId: group.id } : {}) };
     db.posts.push(p);
     p.mentions.forEach(id => notify(id, 'mention', `${user.name} mentioned you in a post.`, 'feed'));
     if (group) adminsNotify(group, user.id, 'group', `${user.name} posted in ${group.name}.`);

@@ -445,6 +445,7 @@ module.exports = function register(ctx) {
       requests: db.connections.filter(c => c.toId === user.id && c.status === 'pending').length
         + db.mergeRequests.filter(m => m.toUserId === user.id && m.status === 'pending').length,
       duplicates: findDuplicates(user.treeId).length,
+      groupChat: ctx.groupUnread ? ctx.groupUnread(user).total : 0,
     });
   });
 
