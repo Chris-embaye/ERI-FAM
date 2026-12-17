@@ -110,7 +110,8 @@ function groupChat(g, { onUnreadChange } = {}) {
     m.mine ? null : h('span', { class: 'gc-av', onclick: () => openProfile(m.author.id), role: 'button', tabindex: 0, 'aria-label': m.author.name }, avatar(m.author, 30)),
     h('div', { class: 'gc-body' },
       m.mine ? null : h('b', { class: 'gc-name', onclick: () => openProfile(m.author.id) }, m.author.name),
-      h('div', { class: 'gc-text', dir: 'auto' }, ...richText(m.text, [])),
+      m.audio ? voiceNote(m.audio) : null,
+      m.text ? h('div', { class: 'gc-text', dir: 'auto' }, ...richText(m.text, [])) : null,
       h('small', { class: 'gc-meta' }, ago(m.ts), m.canDelete ? h('button', { type: 'button', class: 'link-btn', onclick: () => del(m) }, t('delete')) : null)));
   const paintList = (stick) => {
     const atBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 60;
@@ -143,7 +144,8 @@ function groupChat(g, { onUnreadChange } = {}) {
   }
   mute.onclick = async () => { const r = await act(() => api('POST', `/api/groups/${id}/chat/mute`, { on: !muted })); if (r) { muted = r.muted; paintMute(); if (onUnreadChange) onUnreadChange(); } };
   input.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(e); } };
-  const form = h('form', { class: 'gc-form', onsubmit: send }, emojiButton(() => input), input, h('button', { class: 'primary', type: 'submit', 'aria-label': 'Send' }, ic('send')));
+  const sendVoice = () => startVoice(async v => { const r = await act(() => api('POST', `/api/groups/${id}/messages`, { audio: v.file, audioDur: v.dur }), err); if (r) { err.textContent = ''; msgs.push(r); paintList(true); } });
+  const form = h('form', { class: 'gc-form', onsubmit: send }, emojiButton(() => input), input, window.startVoice ? h('button', { class: 'ghost-btn', type: 'button', 'aria-label': 'Voice message', onclick: sendVoice }, ic('mic')) : null, h('button', { class: 'primary', type: 'submit', 'aria-label': 'Send' }, ic('send')));
   root = h('div', { class: 'card gc' }, h('div', { class: 'gc-head' }, h('div', { class: 'grow' }, h('b', {}, 'Group chat'), h('small', { class: 'muted', style: 'display:block' }, 'Everyone in the group can read this.')), mute), list, err, form);
   const api_ = { id, refresh: () => load(true), visible: () => root.isConnected && !root.closest('.hidden'), el: root, load, stop() { if (activeGroupChat === api_) activeGroupChat = null; } };
   activeGroupChat = api_;

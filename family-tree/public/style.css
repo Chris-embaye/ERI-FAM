@@ -731,3 +731,26 @@ html.easy .feed-grid{grid-template-columns:minmax(0,720px)}html.easy .side-right
 .page-head h2{font-size:1.4rem}.page-head p{margin:2px 0 0}
 .hub-body,#family-body,#community-body,#me-body{display:block}
 .hub-grid+.acts,.hub-sec+.acts{margin-top:14px}
+.qr-wrap{display:flex;justify-content:center;margin:10px 0;background:#fff;padding:12px;border-radius:var(--r);border:1px solid var(--line)}
+.qr-img{width:min(260px,70vw);height:auto;display:block}
+.qr-url{display:block;word-break:break-all;color:var(--mut);text-align:center;margin-bottom:6px}
+.place-list{display:flex;flex-direction:column;gap:6px;margin:8px 0;max-height:38vh;overflow:auto}
+.place-row{align-items:center;gap:10px}
+.sec-label{display:block;margin-top:10px;font-size:.8rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+@media print{body.printing-qr #app,body.printing-qr .toast{display:none!important}body.printing-qr #modal{position:static!important;background:none!important;display:block!important}body.printing-qr #modal .acts,body.printing-qr #modal .muted{display:none}}
+.voice-note{display:flex;align-items:center;gap:8px;max-width:100%}
+.voice-note audio{height:36px;max-width:100%;min-width:0;flex:1}
+.voice-note .i{color:var(--pri);flex:none;margin:0}
+.msg.has-audio{max-width:min(92%,380px)}
+.voice-chip{display:flex;align-items:center;gap:8px;margin:6px 0;padding:6px 10px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--input)}
+.voice-chip audio{flex:1;min-width:0;height:36px}
+.post .voice-note{margin:8px 0}
+.vr{display:flex;flex-direction:column;align-items:center;gap:10px;padding:6px 0 2px}
+.vr-clock{font-size:2rem;font-weight:700;font-variant-numeric:tabular-nums}
+.vr-rec{width:76px;height:76px;border-radius:50%;background:var(--red);border-color:var(--red);color:#fff;display:inline-flex;align-items:center;justify-content:center;padding:0}
+.vr-rec:hover{background:var(--red);filter:brightness(1.08)}
+.vr-rec .i{margin:0;width:2rem;height:2rem}
+.vr-rec.on{animation:vrpulse 1.2s ease-in-out infinite}
+@keyframes vrpulse{50%{box-shadow:0 0 0 12px rgba(192,57,43,.2)}}
+.vr audio{width:100%}
+.comp-bar{flex-wrap:wrap}

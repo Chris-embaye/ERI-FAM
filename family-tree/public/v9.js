@@ -18,6 +18,7 @@ function initV9() {
   $('create-btn').onclick = openCreateMenu;
   $('easy-toggle').onclick = () => { $('menu').classList.add('hidden'); toggleEasyMode(); };
   paintEasyToggle();
+  if (window.MediaRecorder && $('chat-form')) { const mic = h('button', { type: 'button', class: 'ghost-btn', 'aria-label': 'Voice message', onclick: () => activeChat && startVoice(async v => { await act(() => api('POST', '/api/messages/' + activeChat, { audio: v.file, audioDur: v.dur })); loadThread(); loadChats(true); }) }, ic('mic')); $('chat-form').insertBefore(mic, $('chat-form').querySelector('button.send')); }
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('modal').classList.contains('hidden')) closeModal(); });
 }
 
@@ -218,4 +219,88 @@ async function renderToday() {
       h('div', { class: 'grow' }, h('small', { class: 'muted' }, `Getting started · ${doneN} of ${steps.length}`), h('div', {}, h('b', {}, next.text))), h('button', { type: 'button', class: 'primary', onclick: next.go }, next.cta)) : null,
     h('div', { class: 'prompt' }, h('small', { class: 'muted' }, 'Story of the week'), h('div', {}, prompt),
       h('button', { type: 'button', class: 'ghost-btn', onclick: () => { const c = window.__composer; if (c) { c.fill(prompt + '\n\n#familystory '); c.focus(); } } }, ic('edit'), h('span', {}, 'Answer')))));
+}
+
+// ---------- QR codes (for invites at weddings, funerals and reunions) ----------
+function showQr(url, title) {
+  let svg = null;
+  try { const q = qrcode(0, 'M'); q.addData(url); q.make(); svg = new DOMParser().parseFromString(q.createSvgTag({ cellSize: 6, margin: 12, scalable: true }), 'image/svg+xml').documentElement; } catch { /* too long for a QR code */ }
+  if (!svg) return toast('This link is too long for a QR code.');
+  svg.setAttribute('class', 'qr-img'); svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', 'QR code');
+  openModal(h('h3', {}, title || 'QR code'), h('p', { class: 'muted' }, 'Anyone who scans this with their phone camera opens the link.'),
+    h('div', { class: 'qr-wrap' }, svg), h('small', { class: 'qr-url', dir: 'ltr' }, url),
+    h('div', { class: 'acts' },
+      h('button', { type: 'button', class: 'ghost-btn', onclick: async () => { try { await navigator.clipboard.writeText(url); toast('Link copied.'); } catch { toast(url); } } }, ic('link'), h('span', {}, 'Copy link')),
+      h('button', { type: 'button', class: 'ghost-btn', onclick: () => { document.body.classList.add('printing-qr'); window.print(); setTimeout(() => document.body.classList.remove('printing-qr'), 500); } }, ic('print'), h('span', {}, 'Print')),
+      h('button', { onclick: closeModal }, 'Close')));
+}
+
+// ---------- Villages and towns ----------
+async function openPlaces() {
+  const list = h('div', { class: 'place-list' }), sugBox = h('div', { class: 'place-list' });
+  const box = h('input', { type: 'search', placeholder: 'Search a village, town or city…', 'aria-label': 'Search a village, town or city', autocomplete: 'off' });
+  const row = p => h('div', { class: 'mini place-row' }, ic('pin'), h('div', { class: 'grow' }, h('b', {}, p.name), h('small', { class: 'muted', style: 'display:block' }, [p.region, p.country].filter(Boolean).join(', '))),
+    h('small', { class: 'muted' }, p.members ? (p.members === 1 ? '1 member' : `${p.members} members`) : 'Be the first'),
+    h('button', { type: 'button', class: p.joined ? 'ghost-btn sm' : 'primary sm', onclick: async () => {
+      if (p.groupId && p.joined) { closeModal(); return openGroup(p.groupId); }
+      const r = await act(() => api('POST', '/api/places/community', { name: p.name, countryCode: p.countryCode })); if (!r) return;
+      closeModal(); toast(r.created ? 'You started this community.' : 'You joined.'); openGroup(r.id);
+    } }, p.joined ? 'Open' : 'Join'));
+  const show = (el, items, empty) => put(el, ...(items.length ? items.map(row) : [h('p', { class: 'muted' }, empty)]));
+  let timer = 0;
+  box.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(async () => {
+    const q = box.value.trim(), searching = q.length >= 2;
+    sugBox.classList.toggle('hidden', searching); const hd = document.getElementById('place-sug-h'); if (hd) hd.classList.toggle('hidden', searching);
+    if (!searching) return put(list);
+    show(list, await api('GET', '/api/places/communities?q=' + encodeURIComponent(q)).catch(() => []), 'No match. Try another spelling.');
+  }, 250); });
+  openModal(h('h3', {}, 'Villages and towns'), h('p', { class: 'muted' }, 'Every place has a community. Join the one you come from and meet people who know it.'), box,
+    h('b', { class: 'sec-label', id: 'place-sug-h' }, 'From your profile'), sugBox, list, h('div', { class: 'acts' }, h('button', { onclick: closeModal }, 'Close')));
+  const sug = await api('GET', '/api/places/suggested').catch(() => []);
+  if (sug.length) show(sugBox, sug, ''); else { put(sugBox); const hd = document.getElementById('place-sug-h'); if (hd) hd.remove(); }
+  box.focus();
+}
+
+// ---------- voice notes ----------
+const fmtClock = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+function voiceNote(a) {
+  return h('div', { class: 'voice-note' }, ic('mic'), h('audio', { src: a.url, controls: 'controls', preload: 'metadata' }), a.dur ? h('small', { class: 'muted' }, fmtClock(a.dur)) : null);
+}
+const pickMime = () => ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'].find(m => window.MediaRecorder && MediaRecorder.isTypeSupported(m)) || '';
+// record, review, upload; then call onDone({ file, url, dur })
+function startVoice(onDone) {
+  if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder)) return toast('This browser cannot record audio. Try Chrome, Safari or Firefox.');
+  let rec = null, stream = null, chunks = [], t0 = 0, timer = 0, blob = null, dur = 0;
+  const clock = h('div', { class: 'vr-clock' }, '0:00'), err = h('div', { class: 'error' }), body = h('div', { class: 'vr' });
+  const stopTracks = () => { clearInterval(timer); if (stream) stream.getTracks().forEach(tr => tr.stop()); stream = null; };
+  const watch = setInterval(() => { if ($('modal').classList.contains('hidden')) { stopTracks(); clearInterval(watch); } }, 500);   // closing the pop-up must turn the microphone off
+  const cancel = () => { if (rec && rec.state !== 'inactive') { rec.onstop = null; try { rec.stop(); } catch { /* already stopped */ } } stopTracks(); closeModal(); };
+  const idle = () => { clock.textContent = '0:00'; put(body, clock, h('p', { class: 'muted' }, 'Tap the red button and talk. Tap again to stop.'),
+    h('button', { type: 'button', class: 'vr-rec', 'aria-label': 'Start recording', onclick: begin }, ic('mic')), err); };
+  async function begin() {
+    err.textContent = '';
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch { err.textContent = 'Allow the microphone to record.'; return; }
+    const mime = pickMime(); chunks = [];
+    rec = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
+    rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+    rec.onstop = () => { stopTracks(); blob = new Blob(chunks, { type: rec.mimeType || mime || 'audio/webm' }); dur = Math.max(1, Math.round((Date.now() - t0) / 1000)); review(); };
+    rec.start(); t0 = Date.now();
+    timer = setInterval(() => { const s = Math.floor((Date.now() - t0) / 1000); clock.textContent = fmtClock(s); if (s >= 300) rec.stop(); }, 250);
+    put(body, clock, h('p', { class: 'muted' }, 'Recording…'), h('button', { type: 'button', class: 'vr-rec on', 'aria-label': 'Stop recording', onclick: () => rec.stop() }, ic('x')), err);
+  }
+  function review() {
+    put(body, h('audio', { src: URL.createObjectURL(blob), controls: 'controls' }),
+      h('div', { class: 'acts' }, h('button', { type: 'button', class: 'ghost-btn', onclick: idle }, 'Record again'), h('button', { type: 'button', class: 'primary', onclick: upload }, ic('send'), h('span', {}, 'Use this'))), err);
+  }
+  async function upload() {
+    err.textContent = 'Uploading…';
+    try {
+      const r = await fetch('/api/upload/audio', { method: 'POST', headers: { 'Content-Type': blob.type || 'audio/webm' }, body: blob });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || 'Upload failed.');
+      closeModal(); onDone({ file: d.file, url: d.url, dur });
+    } catch (e) { err.textContent = e.message; }
+  }
+  openModal(h('h3', {}, 'Voice message'), body, h('div', { class: 'acts' }, h('button', { type: 'button', onclick: cancel }, 'Cancel')));
+  idle();
 }

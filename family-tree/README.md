@@ -158,3 +158,9 @@ New environment variables: `ADMIN_EMAIL`, `DIGEST` (`1` to force the digest on, 
 ## v9: one clear structure (five tabs)
 
 The top bar is now **Home · Family · Community · Messages · Me**, plus a **Create** button and the alerts bell. Everything that used to live in a long menu is a tile on one of three hub pages (Family, Community, Me). Home opens with a **Today** card: birthdays, events, Eritrean/Ethiopian and Islamic holidays, a story prompt of the week and one next step for new accounts. **Easy mode** (Me → Easy mode) makes text and buttons bigger and hides side content. Escape closes any pop-up.
+
+## v9: QR invites, village communities and voice notes
+
+- **QR codes:** every invite (Family → Invite relatives) can be shown as a QR code to scan or print, for weddings, funerals and reunions. The code library (`public/qrcode.js`, MIT) runs in the browser; nothing is sent anywhere.
+- **Villages and towns:** Community → Villages and towns. Search any place from the bundled GeoNames list; each place has one public community that the first person to arrive creates. Places in your profile (hometown, neighborhoods) are suggested. A community with other members can't be deleted by its first member.
+- **Voice notes:** a mic button in direct chat, group chat and the post box. Recording happens in the browser (`MediaRecorder`), is uploaded once (max 5 MB, up to 5 minutes), and is only playable by the people who can see the message or post. Deleting a message, post, group or account deletes the file. Browsers that can't record simply don't show the buttons.

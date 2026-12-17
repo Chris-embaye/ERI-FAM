@@ -406,7 +406,7 @@ module.exports = function register(ctx) {
       const last = msgs[msgs.length - 1];
       const c = connectionStatus(user.id, o.id);
       return { user: publicUser(o), family: o.treeId === user.treeId, relation: o.treeId === user.treeId ? 'family' : (c && c.kind),
-        connectionId: c && c.id, last: last ? { text: last.text.slice(0, 80), ts: last.ts, mine: last.from === user.id } : null,
+        connectionId: c && c.id, last: last ? { text: last.text ? last.text.slice(0, 80) : 'Voice message', ts: last.ts, mine: last.from === user.id } : null,
         unread: msgs.filter(m => m.to === user.id && !m.read).length };
     });
     out.sort((a, b) => ((b.last && b.last.ts) || 0) - ((a.last && a.last.ts) || 0));
@@ -418,18 +418,20 @@ module.exports = function register(ctx) {
     let changed = false;
     msgs.forEach(m => { if (m.to === user.id && !m.read) { m.read = true; changed = true; } });
     if (changed) save();
-    send(res, 200, msgs.slice(-200).map(m => ({ id: m.id, mine: m.from === user.id, text: m.text, ts: m.ts })));
+    send(res, 200, msgs.slice(-200).map(m => ({ id: m.id, mine: m.from === user.id, text: m.text, ts: m.ts, audio: m.audio ? { url: '/api/audio/' + m.audio.file, dur: m.audio.dur } : null })));
   });
   route('POST', '/api/messages/:uid', async (req, res, { user, params, body }) => {
     if (!canChat(user, params.uid)) return send(res, 403, { error: 'You can only chat with family and connections.' });
     const text = clean(body.text, 2000);
-    if (!text) return send(res, 400, { error: 'Message is empty.' });
+    const aud = body.audio && ctx.takeAudio ? ctx.takeAudio(user, body.audio, body.audioDur) : null;
+    if (aud && aud.error) return send(res, 400, aud);
+    if (!text && !aud) return send(res, 400, { error: 'Message is empty.' });
     const recent = db.messages.filter(m => m.from === user.id && Date.now() - m.ts < 60e3).length;
     if (recent >= 30) return send(res, 429, { error: 'Slow down a little.' });
-    const m = { id: uid(), from: user.id, to: params.uid, text, ts: Date.now(), read: false };
+    const m = { id: uid(), from: user.id, to: params.uid, text, ts: Date.now(), read: false, ...(aud ? { audio: aud } : {}) };
     db.messages.push(m); save();
     if (ctx.push) ctx.push(params.uid, { type: 'message', from: user.id, name: user.name, pref: ctx.notifPref(params.uid, 'message') });
-    send(res, 200, { id: m.id, mine: true, text, ts: m.ts });
+    send(res, 200, { id: m.id, mine: true, text, ts: m.ts, audio: aud ? { url: '/api/audio/' + aud.file, dur: aud.dur } : null });
   });
 
   // ---- notifications & summary ----
@@ -556,6 +558,7 @@ module.exports = function register(ctx) {
     for (const [k, s] of Object.entries(db.sessions)) if (s.userId === id) delete db.sessions[k];
     db.history = db.history.filter(h => h.userId !== id);
     db.connections = db.connections.filter(c => c.fromId !== id && c.toId !== id);
+    db.messages.filter(m => (m.from === id || m.to === id) && m.audio).forEach(m => ctx.removeFile && ctx.removeFile(m.audio.file));
     db.messages = db.messages.filter(m => m.from !== id && m.to !== id);
     db.notifications = db.notifications.filter(n => n.userId !== id);
     db.blocks = db.blocks.filter(b => b.userId !== id && b.blockedId !== id);

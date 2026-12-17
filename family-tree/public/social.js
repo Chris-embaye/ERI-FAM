@@ -58,7 +58,7 @@ function openLightbox(urls, i = 0) {
 
 // ---------- composer ----------
 function buildComposer({ groupId = null, onPosted, placeholder } = {}) {
-  const st = { photos: [], video: null, mentions: new Map() };
+  const st = { photos: [], video: null, audio: null, mentions: new Map() };
   const pb = pollBuilder();
   const ta = h('textarea', { rows: 2, placeholder: placeholder || t('composer_ph'), maxlength: 3000 });
   const strip = h('div', { class: 'comp-strip' }), err = h('div', { class: 'error' }), hint = h('small', { class: 'muted' });
@@ -72,6 +72,9 @@ function buildComposer({ groupId = null, onPosted, placeholder } = {}) {
     strip.replaceChildren(...st.photos.map((p, i) => h('div', { class: 'thumb' }, h('img', { src: p.url, alt: '' }), h('button', { type: 'button', 'aria-label': 'Remove photo', onclick: () => { st.photos.splice(i, 1); paintStrip(); } }, ic('x')))),
       ...(st.video ? [h('div', { class: 'thumb' }, h('video', { src: st.video.url, muted: 'muted', preload: 'metadata' }), h('button', { type: 'button', 'aria-label': 'Remove video', onclick: () => { st.video = null; paintStrip(); } }, ic('x')))] : []));
   };
+  const voiceBox = h('div', { class: 'voice-chip hidden' });
+  const paintVoice = () => { voiceBox.classList.toggle('hidden', !st.audio); if (st.audio) fill(voiceBox, ic('mic'), h('audio', { src: st.audio.url, controls: 'controls', preload: 'metadata' }), h('button', { type: 'button', class: 'ghost-btn sm', 'aria-label': 'Remove voice note', onclick: () => { st.audio = null; paintVoice(); } }, ic('x'))); };
+  const recordVoice = () => { if (window.startVoice) startVoice(v => { st.audio = v; paintVoice(); }); };
   const photoIn = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', multiple: 'multiple', class: 'hidden' });
   photoIn.onchange = async () => {
     err.textContent = '';
@@ -103,20 +106,20 @@ function buildComposer({ groupId = null, onPosted, placeholder } = {}) {
     }, 150);
   });
   postBtn.onclick = async () => {
-    if (!ta.value.trim() && !st.photos.length && !st.video) return;
+    if (!ta.value.trim() && !st.photos.length && !st.video && !st.audio) return;
     postBtn.disabled = true;
     const mentions = [...st.mentions].filter(([, name]) => ta.value.includes('@' + name)).map(([id]) => id);
-    const ok = await act(() => api('POST', '/api/posts', { text: ta.value, photos: st.photos.map(p => p.file), video: st.video && st.video.file, audience: aud.value, mentions, groupId, poll: pb.value() }), err);
+    const ok = await act(() => api('POST', '/api/posts', { text: ta.value, photos: st.photos.map(p => p.file), video: st.video && st.video.file, audio: st.audio && st.audio.file, audioDur: st.audio && st.audio.dur, audience: aud.value, mentions, groupId, poll: pb.value() }), err);
     postBtn.disabled = false;
-    if (ok) { ta.value = ''; st.photos = []; st.video = null; st.mentions.clear(); pb.clear(); paintStrip(); err.textContent = ''; if (onPosted) onPosted(ok); }
+    if (ok) { ta.value = ''; st.photos = []; st.video = null; st.audio = null; paintVoice(); st.mentions.clear(); pb.clear(); paintStrip(); err.textContent = ''; if (onPosted) onPosted(ok); }
   };
-  if (!groupId) window.__composer = { focus: () => ta.focus(), fill: txt => { ta.value = txt; ta.dispatchEvent(new Event('input')); }, photo: () => photoIn.click(), poll: () => { const on = pb.toggle(); const b = document.querySelector('#composer .comp-bar button.poll-btn'); if (b) b.classList.toggle('on', on); } };
+  if (!groupId) window.__composer = { focus: () => ta.focus(), fill: txt => { ta.value = txt; ta.dispatchEvent(new Event('input')); }, photo: () => photoIn.click(), voice: recordVoice, poll: () => { const on = pb.toggle(); const b = document.querySelector('#composer .comp-bar button.poll-btn'); if (b) b.classList.toggle('on', on); } };
   return h('div', { class: 'card', id: groupId ? null : 'composer' },
-    h('div', { class: 'comp-top' }, avatar(me, 40), h('div', { class: 'grow', style: 'position:relative' }, ta, box)), strip, pb.el, err,
+    h('div', { class: 'comp-top' }, avatar(me, 40), h('div', { class: 'grow', style: 'position:relative' }, ta, box)), strip, voiceBox, pb.el, err,
     h('div', { class: 'comp-bar' },
       h('button', { class: 'ghost-btn', type: 'button', onclick: () => photoIn.click() }, ic('image'), h('span', {}, t('photo'))), photoIn,
       h('button', { class: 'ghost-btn', type: 'button', onclick: () => videoIn.click() }, ic('video'), h('span', {}, 'Video')), videoIn,
-      h('button', { class: 'ghost-btn poll-btn', type: 'button', onclick: e => { const on = pb.toggle(); e.currentTarget.classList.toggle('on', on); } }, ic('poll'), h('span', {}, 'Poll')), emojiButton(() => ta),
+      h('button', { class: 'ghost-btn poll-btn', type: 'button', onclick: e => { const on = pb.toggle(); e.currentTarget.classList.toggle('on', on); } }, ic('poll'), h('span', {}, 'Poll')), ...(window.startVoice ? [h('button', { class: 'ghost-btn', type: 'button', onclick: recordVoice }, ic('mic'), h('span', {}, 'Voice'))] : []), emojiButton(() => ta),
       ...(groupId ? [] : [aud]), h('span', { class: 'spacer' }), postBtn), hint);
 }
 
@@ -204,7 +207,7 @@ function renderPost(p, { onRemove } = {}) {
   const paintBody = () => fill(body,
     p.text && h('div', { class: 'post-text', dir: 'auto' }, ...richText(p.text, p.mentions)),
     p.poll && renderPoll(p),
-    mediaGrid(p), p.video && h('video', { class: 'post-video', src: p.video, controls: 'controls', preload: 'metadata', playsinline: 'playsinline' }),
+    mediaGrid(p), p.audio && voiceNote(p.audio), p.video && h('video', { class: 'post-video', src: p.video, controls: 'controls', preload: 'metadata', playsinline: 'playsinline' }),
     p.shared && (p.shared.unavailable ? h('div', { class: 'shared muted' }, 'This post is no longer available.')
       : h('div', { class: 'shared' }, h('div', { class: 'post-head' }, h('span', { style: 'cursor:pointer', onclick: () => openProfile(p.shared.author.id) }, avatar(p.shared.author, 32)),
           h('div', { class: 'grow' }, h('b', { onclick: () => openProfile(p.shared.author.id) }, p.shared.author.name), h('small', { style: 'display:block' }, ago(p.shared.ts)))),
@@ -407,7 +410,7 @@ async function openGroup(id) {
     if (g.role !== 'owner') actions.append(h('button', { onclick: async () => { if (confirm('Leave this group?') && await act(() => api('POST', `/api/groups/${id}/leave`))) showView('groups'); } }, 'Leave group'));
     actions.append(h('button', { onclick: () => openInvite(g) }, ic('plus'), h('span', {}, 'Invite')));
     if (admin) actions.append(h('button', { onclick: () => openEditGroup(g, refresh) }, ic('edit'), h('span', {}, 'Edit')));
-    if (g.owner) actions.append(h('button', { class: 'danger', onclick: async () => { if (confirm('Delete this group and all its posts?') && await act(() => api('DELETE', `/api/groups/${id}`))) showView('groups'); } }, 'Delete group'));
+    if (g.owner && !(g.place && g.memberCount > 1)) actions.append(h('button', { class: 'danger', onclick: async () => { if (confirm('Delete this group and all its posts?') && await act(() => api('DELETE', `/api/groups/${id}`))) showView('groups'); } }, 'Delete group'));
   }
   const head = h('div', { class: 'card group-head' }, h('div', { class: 'g-ic big' }, ic('users')),
     h('div', { class: 'grow' }, h('h2', {}, g.name), h('div', { class: 'with-ic muted dots' }, ...privLabel(g)), g.description && h('p', {}, g.description)), actions);

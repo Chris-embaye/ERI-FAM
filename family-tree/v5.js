@@ -86,7 +86,7 @@ module.exports = function register(ctx) {
   ctx.canSeeGroup = (viewer, groupId) => { const g = groupById(groupId); return !!g && (g.privacy === 'public' || isMember(g, viewer.id)); };
   ctx.isGroupAdmin = (user, post) => { const g = post.groupId && groupById(post.groupId); return !!g && isAdmin(g, user.id); };
   const fmtGroup = (g, viewer) => ({ id: g.id, name: g.name, description: g.description, privacy: g.privacy, memberCount: g.members.length, role: roleOf(g, viewer.id), ts: g.ts,
-    pendingCount: isAdmin(g, viewer.id) ? g.pending.length : 0 });
+    pendingCount: isAdmin(g, viewer.id) ? g.pending.length : 0, place: !!g.placeKey });
   const adminsNotify = (g, exceptId, type, text) => [g.ownerId, ...g.admins].filter((id, i, a) => id !== exceptId && a.indexOf(id) === i).forEach(id => notify(id, type, text, 'groups'));
   const live = ids => ids.map(userById).filter(Boolean);
 
@@ -125,6 +125,7 @@ module.exports = function register(ctx) {
   route('DELETE', '/api/groups/:id', async (req, res, { user, params }) => {
     const g = groupById(params.id);
     if (!g || g.ownerId !== user.id) return send(res, 404, { error: 'Group not found.' });
+    if (g.placeKey && g.members.length > 1) return send(res, 400, { error: 'A place community with other members cannot be deleted.' });
     dropGroup(g); save(); send(res, 200, { ok: true });
   });
   route('POST', '/api/groups/:id/join', async (req, res, { user, params }) => {
@@ -220,7 +221,7 @@ module.exports = function register(ctx) {
     return u && text.includes('@' + u.name) && (mentionable(user, u) || (group && isMember(group, u.id)));
   }).slice(0, 10);
 
-  ctx.removePostMedia = p => { (p.photos && p.photos.length ? p.photos : p.photo ? [p.photo] : []).forEach(removeFile); removeFile(p.video); };
+  ctx.removePostMedia = p => { (p.photos && p.photos.length ? p.photos : p.photo ? [p.photo] : []).forEach(removeFile); removeFile(p.video); if (p.audio) removeFile(p.audio.file); };
   const rootPost = p => { while (p && p.sharedFrom) p = db.posts.find(x => x.id === p.sharedFrom) || null; return p; };
   ctx.decoratePost = (p, viewer, base) => {
     const counts = {}; for (const r of Object.values(p.reactions || {})) counts[r] = (counts[r] || 0) + 1;
@@ -231,7 +232,7 @@ module.exports = function register(ctx) {
         photos: (o.photos || []).map(f => '/api/photos/' + f), video: o.video ? '/api/video/' + o.video : null } : { unavailable: true };
     }
     const g = p.groupId && groupById(p.groupId);
-    return { ...base, photos: (p.photos || []).map(f => '/api/photos/' + f), video: p.video ? '/api/video/' + p.video : null,
+    return { ...base, photos: (p.photos || []).map(f => '/api/photos/' + f), video: p.video ? '/api/video/' + p.video : null, audio: p.audio ? { url: '/api/audio/' + p.audio.file, dur: p.audio.dur } : null,
       reactions: counts, myReaction: (p.reactions || {})[viewer.id] || null, tags: p.tags || [],
       mentions: (p.mentions || []).map(userById).filter(Boolean).map(u => ({ id: u.id, name: u.name })), group: g ? { id: g.id, name: g.name } : null, shared,
       editedAt: p.editedAt || null, canEdit: p.authorId === viewer.id && !p.sharedFrom, canDelete: p.authorId === viewer.id || (!!g && isAdmin(g, viewer.id)),
@@ -255,10 +256,12 @@ module.exports = function register(ctx) {
     if (body.photo && !photos.length) { const r = await saveImage(body.photo); if (r.error) return send(res, 400, { error: r.error }); photos = [r.file]; }
     let poll = null;
     if (body.poll) { const r = ctx.parsePoll ? ctx.parsePoll(body.poll) : { error: 'Polls are not available.' }; if (r.error) return send(res, 400, r); if (!text) return send(res, 400, { error: 'Write the poll question first.' }); poll = r.poll; }
-    if (!text && !photos.length && !video) return send(res, 400, { error: 'Write something or add a photo.' });
+    const aud = body.audio && ctx.takeAudio ? ctx.takeAudio(user, body.audio, body.audioDur) : null;
+    if (aud && aud.error) return send(res, 400, aud);
+    if (!text && !photos.length && !video && !aud) return send(res, 400, { error: 'Write something or add a photo.' });
     if (db.posts.filter(p => p.authorId === user.id && Date.now() - p.ts < HOUR).length >= 20) return send(res, 429, { error: 'You are posting very quickly. Try again later.' });
     const audience = group ? 'group' : ['friends', 'public'].includes(body.audience) ? body.audience : 'family';
-    const p = { id: uid(), authorId: user.id, text, photo: photos[0] || null, photos, video, audience, ts: Date.now(), likes: [], comments: [], reactions: {},
+    const p = { id: uid(), authorId: user.id, text, photo: photos[0] || null, photos, video, ...(aud ? { audio: aud } : {}), audience, ts: Date.now(), likes: [], comments: [], reactions: {},
       tags: tagsOf(text), mentions: mentionIds(user, body.mentions, text, group), ...(poll ? { poll } : {}), ...(group ? { groupId: group.id } : {}) };
     db.posts.push(p);
     p.mentions.forEach(id => notify(id, 'mention', `${user.name} mentioned you in a post.`, 'feed'));
