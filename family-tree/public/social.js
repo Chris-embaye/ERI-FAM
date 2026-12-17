@@ -9,6 +9,7 @@ const AUD_LABEL = { family: 'aud_family', friends: 'aud_friends' };
 function initSocial() {
   if (window.initV6) initV6();
   if (window.initV8) initV8();
+  if (window.initV9) initV9();
   if ('IntersectionObserver' in window) new IntersectionObserver(es => { if (es[0].isIntersecting) $('more-posts').click(); }, { rootMargin: '300px' }).observe($('more-posts'));
   $('m-groups').onclick = () => { $('menu').classList.add('hidden'); showView('groups'); };
   $('m-explore').onclick = () => { $('menu').classList.add('hidden'); showView('explore'); };
@@ -109,12 +110,13 @@ function buildComposer({ groupId = null, onPosted, placeholder } = {}) {
     postBtn.disabled = false;
     if (ok) { ta.value = ''; st.photos = []; st.video = null; st.mentions.clear(); pb.clear(); paintStrip(); err.textContent = ''; if (onPosted) onPosted(ok); }
   };
+  if (!groupId) window.__composer = { focus: () => ta.focus(), fill: txt => { ta.value = txt; ta.dispatchEvent(new Event('input')); }, photo: () => photoIn.click(), poll: () => { const on = pb.toggle(); const b = document.querySelector('#composer .comp-bar button.poll-btn'); if (b) b.classList.toggle('on', on); } };
   return h('div', { class: 'card', id: groupId ? null : 'composer' },
     h('div', { class: 'comp-top' }, avatar(me, 40), h('div', { class: 'grow', style: 'position:relative' }, ta, box)), strip, pb.el, err,
     h('div', { class: 'comp-bar' },
       h('button', { class: 'ghost-btn', type: 'button', onclick: () => photoIn.click() }, ic('image'), h('span', {}, t('photo'))), photoIn,
       h('button', { class: 'ghost-btn', type: 'button', onclick: () => videoIn.click() }, ic('video'), h('span', {}, 'Video')), videoIn,
-      h('button', { class: 'ghost-btn', type: 'button', onclick: e => { const on = pb.toggle(); e.currentTarget.classList.toggle('on', on); } }, ic('poll'), h('span', {}, 'Poll')), emojiButton(() => ta),
+      h('button', { class: 'ghost-btn poll-btn', type: 'button', onclick: e => { const on = pb.toggle(); e.currentTarget.classList.toggle('on', on); } }, ic('poll'), h('span', {}, 'Poll')), emojiButton(() => ta),
       ...(groupId ? [] : [aud]), h('span', { class: 'spacer' }), postBtn), hint);
 }
 

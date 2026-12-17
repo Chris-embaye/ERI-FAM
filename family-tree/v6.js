@@ -69,7 +69,7 @@ module.exports = function register(ctx) {
   const PRIV_ENUM = { profileVisibility: ['everyone', 'connections', 'family'], allowRequests: ['everyone', 'nobody'], allowMentions: ['everyone', 'connections', 'nobody'], defaultAudience: ['family', 'friends', 'public'] };
   const PRIV_BOOL = { showCity: true, allowShares: true };
   const PREF_ENUM = { theme: ['system', 'light', 'dark'], fontSize: ['normal', 'small', 'large'], timeFormat: ['12', '24'], calendar: ['gregorian', 'eritrean'] };
-  const PREF_BOOL = { reduceMotion: false, autoplay: true };
+  const PREF_BOOL = { reduceMotion: false, autoplay: true, easyMode: false, dataSaver: false };
   const priv = u => { const s = settingsOf(u), p = s.privacy || {}; const o = {}; for (const k in PRIV_ENUM) o[k] = PRIV_ENUM[k].includes(p[k]) ? p[k] : PRIV_ENUM[k][0]; for (const k in PRIV_BOOL) o[k] = typeof p[k] === 'boolean' ? p[k] : PRIV_BOOL[k]; return o; };
   const notifOf = u => { const s = settingsOf(u), n = s.notif || {}; const o = {}; for (const c of CATS) { const x = n[c] || {}; o[c] = { app: x.app !== false, push: x.push !== false, email: x.email === true }; } return o; };
   const prefsOf = u => { const s = settingsOf(u), p = s.prefs || {}; const o = {}; for (const k in PREF_ENUM) o[k] = PREF_ENUM[k].includes(p[k]) ? p[k] : PREF_ENUM[k][0]; for (const k in PREF_BOOL) o[k] = typeof p[k] === 'boolean' ? p[k] : PREF_BOOL[k]; return o; };

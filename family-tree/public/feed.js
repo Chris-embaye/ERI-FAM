@@ -5,46 +5,23 @@ let feedOldest = null;
 
 // ---------- sidebars ----------
 function renderSides() {
-  const L = $('feed-left'); L.replaceChildren(
-    h('button', { class: 'short', onclick: () => openProfile(me.id) }, avatar(me, 36), me.name),
-    h('button', { class: 'short', onclick: () => showView('tree') }, h('span', { class: 'ic' }, ic('tree')), t('nav_tree')),
-    h('button', { class: 'short', onclick: () => showView('discover') }, h('span', { class: 'ic' }, ic('users')), t('nav_find')),
-    h('button', { class: 'short', onclick: () => showView('groups') }, h('span', { class: 'ic' }, ic('users')), 'Groups'),
-    h('button', { class: 'short', onclick: () => showView('explore') }, h('span', { class: 'ic' }, ic('globe')), 'Explore'),
-    h('button', { class: 'short', onclick: () => showView('missing') }, h('span', { class: 'ic' }, ic('search')), 'Missing people'),
-    h('button', { class: 'short', onclick: () => showView('events') }, h('span', { class: 'ic' }, ic('calendar')), 'Family events'),
-    h('button', { class: 'short', onclick: () => openSaved() }, h('span', { class: 'ic' }, ic('bookmark')), 'Saved posts'),
-    h('button', { class: 'short', onclick: () => showView('messages') }, h('span', { class: 'ic' }, ic('chat')), t('nav_messages')),
-    h('button', { class: 'short', onclick: () => showView('settings') }, h('span', { class: 'ic' }, ic('settings')), t('settings')));
+  // the left column is gone: navigation lives in the five tabs and the hub pages. The right column only shows people-things.
   const R = $('feed-right');
-  Promise.all([api('GET', '/api/suggestions').catch(() => []), api('GET', '/api/tree-matches').catch(() => []), api('GET', '/api/chats').catch(() => []),
-    api('GET', '/api/birthdays').catch(() => []), api('GET', '/api/events').catch(() => []), api('GET', '/api/on-this-day').catch(() => [])])
-    .then(([sug, trees, chats, bdays, events, otd]) => {
+  Promise.all([api('GET', '/api/suggestions').catch(() => []), api('GET', '/api/tree-matches').catch(() => []), api('GET', '/api/chats').catch(() => [])])
+    .then(([sug, trees, chats]) => {
     const cards = [];
-    if (bdays.length) cards.push(h('div', { class: 'card' }, h('b', { class: 'card-title' }, ic('gift'), 'Birthdays'),
-      ...bdays.slice(0, 5).map(b => h('div', { class: 'mini' }, h('span', {}, b.name + (b.turning ? ` (${b.turning})` : '')),
-        h('span', { class: 'when' }, b.inDays === 0 ? 'Today!' : b.inDays === 1 ? 'Tomorrow' : `in ${b.inDays} days`),
-        CAL === 'eritrean' && h('small', { class: 'cal-alt' }, fmtDate(Date.now() + b.inDays * 864e5, { month: 'short', day: 'numeric' }))))));
-    const upcoming = events.filter(e => !e.past).slice(0, 3);
-    cards.push(h('div', { class: 'card' }, h('b', { class: 'card-title' }, ic('calendar'), 'Family events'),
-      ...(upcoming.length ? upcoming.map(e => h('div', { class: 'mini', style: 'cursor:pointer', onclick: () => showView('events') }, h('span', {}, e.title), h('span', { class: 'when' }, e.date))) : [h('span', { class: 'muted' }, 'Nothing planned yet.')]),
-      h('button', { class: 'ghost-btn', onclick: () => showView('events') }, upcoming.length ? 'See all' : 'Plan an event')));
-    if (otd.length) cards.push(h('div', { class: 'card' }, h('b', { class: 'card-title' }, ic('clock'), 'On this day'),
-      ...otd.map(o => h('div', {}, h('small', { class: 'muted' }, `${o.yearsAgo} year${o.yearsAgo === 1 ? '' : 's'} ago · ${o.who}`), o.text && h('div', {}, o.text.slice(0, 140)), o.photo && h('img', { class: 'light-img', src: o.photo, alt: '' })))));
-    const unclaimed = people.filter(p => !p.claimed && !p.deathYear).slice(0, 4);
+    const unclaimed = people.filter(p => !p.claimed && !p.deathYear && p.status !== 'unknown').slice(0, 3);
     if (unclaimed.length) cards.push(h('div', { class: 'card' }, h('b', { class: 'card-title' }, ic('mail'), 'Invite your relatives'), h('small', { class: 'muted' }, 'Send a link so they can join the tree.'),
       ...unclaimed.map(p => h('div', { class: 'mini' }, h('span', {}, p.name), h('button', { class: 'wa ghost-btn sm', style: 'margin-inline-start:auto', onclick: async () => {
         const r = await act(() => api('POST', `/api/people/${p.id}/invite`)); if (!r) return;
         me.invited = true;
         window.open('https://wa.me/?text=' + encodeURIComponent(inviteMessage(p, `${location.origin}/join/${r.token}`)), '_blank', 'noopener');
-      } }, ic('whatsapp'), h('span', {}, 'WhatsApp'))))));
+      } }, ic('whatsapp'), h('span', {}, 'WhatsApp')))),
+      h('button', { class: 'ghost-btn', onclick: () => openInviteHub() }, 'More ways to invite')));
     if (sug.length) cards.push(h('div', { class: 'card' }, h('b', {}, t('suggestions')),
-      ...sug.slice(0, 4).map(s => h('div', { class: 'card item', style: 'box-shadow:none;padding:6px 0;margin:0' }, userLine(s.user), connectBox(s.user, s.kind === 'school' ? 'classmate' : 'neighbor', s.connection)))));
+      ...sug.slice(0, 3).map(s => h('div', { class: 'card item', style: 'box-shadow:none;padding:6px 0;margin:0' }, userLine(s.user), connectBox(s.user, s.kind === 'school' ? 'classmate' : 'neighbor', s.connection)))));
     if (trees.length) cards.push(h('div', { class: 'card' }, h('b', {}, t('relatives')),
-      ...trees.slice(0, 3).map(tr => h('div', { style: 'padding:6px 0' }, userLine(tr.user), h('small', { class: 'muted' }, `${tr.matchCount} possible shared relative${tr.matchCount === 1 ? '' : 's'}`)))));
-    const fam = chats.filter(c => c.family);
-    if (fam.length) cards.push(h('div', { class: 'card' }, h('b', {}, t('your_family')),
-      ...fam.map(c => h('div', { class: 'short', onclick: () => openProfile(c.user.id) }, avatar(c.user, 32), c.user.name))));
+      ...trees.slice(0, 2).map(tr => h('div', { style: 'padding:6px 0' }, userLine(tr.user), h('small', { class: 'muted' }, `${tr.matchCount} possible shared relative${tr.matchCount === 1 ? '' : 's'}`)))));
     R.replaceChildren(...cards);
   });
 }
@@ -53,7 +30,7 @@ function renderSides() {
 function loadFeedView() {
   $('composer-host').replaceChildren(buildComposer({ onPosted: () => loadPosts(true) }));
   loadStories();
-  renderChecklist();
+  if (window.renderToday) renderToday(); else renderChecklist();
   renderSides();
   loadPosts(true);
 }

@@ -73,6 +73,7 @@ function applyPrefs(p = {}) {
   else if (p.theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches) setTheme(true);
   root.dataset.fs = p.fontSize === 'large' || p.fontSize === 'small' ? p.fontSize : 'normal';
   root.classList.toggle('reduce-motion', !!p.reduceMotion);
+  root.classList.toggle('easy', !!p.easyMode); if (window.paintEasyToggle) paintEasyToggle();
 }
 
 // ---------- saved posts, muted people ----------
