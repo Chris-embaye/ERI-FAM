@@ -88,6 +88,51 @@ server.listen(0, async () => {
     assert.ok(!db.messages.some(m => m.audio && m.audio.file === up4.data.file));
     assert.strictEqual((await a.get(up4.data.url)).status, 404);
 
+    // ---------------- Who is this? ----------------
+    const D = client(port);                                    // D joins A's family through an invite
+    const dRel = await ok(a('POST', '/api/people', { name: 'Hana Berhe', relation: 'child', anchorId: A.personId }));
+    const inv = await ok(a('POST', `/api/people/${dRel.id}/invite`));
+    const dSign = await ok(D('POST', '/api/signup', { name: 'Hana Berhe', email: 'd@x.com', password: 'password1', invite: inv.token }));
+    await ok(D('POST', '/api/verify', { token: dSign.devToken })); await ok(D('POST', '/api/onboarded', {}));
+    await ok(a('POST', '/api/mystery', { caption: 'no photo' }), 400);
+    await ok(a('POST', '/api/mystery', { photo: 'data:image/png;base64,AAAA' }), 400);
+    const my = await ok(a('POST', '/api/mystery', { photo: PNG, caption: 'Wedding in Asmara', year: 1974, place: 'Asmara' }));
+    assert.strictEqual(my.status, 'open'); assert.strictEqual(my.year, 1974); assert.strictEqual(my.mine, true);
+    assert.deepStrictEqual(await ok(D('GET', '/api/mystery/count')), { open: 1 });
+    assert.deepStrictEqual(await ok(a('GET', '/api/mystery/count')), { open: 0 }, 'your own photo does not count as a request for you');
+    assert.strictEqual((await ok(D('GET', '/api/mystery'))).length, 1);
+    assert.strictEqual((await ok(c('GET', '/api/mystery'))).length, 0, 'a stranger sees nothing');
+    assert.strictEqual((await D.get(my.photo)).status, 200, 'relatives can see the photo');
+    assert.strictEqual((await c.get(my.photo)).status, 404, 'strangers cannot');
+    await ok(c('POST', `/api/mystery/${my.id}/guess`, { name: 'Anyone' }), 404);
+    let m1 = await ok(D('POST', `/api/mystery/${my.id}/guess`, { name: 'Aunt Selam', note: 'She wore that scarf' }));
+    assert.strictEqual(m1.guesses.length, 1); assert.strictEqual(m1.guesses[0].votes, 1);
+    assert.ok((await ok(a('GET', '/api/notifications'))).some(n => /Aunt Selam/.test(n.text)), 'the author is told');
+    await ok(D('POST', `/api/mystery/${my.id}/guess`, { name: 'x' }), 400);
+    m1 = await ok(a('POST', `/api/mystery/${my.id}/guess`, { name: 'aunt selam' }));                     // the same name is an agreement
+    assert.strictEqual(m1.guesses.length, 1); assert.strictEqual(m1.guesses[0].votes, 2);
+    const gid = m1.guesses[0].id;
+    m1 = await ok(a('POST', `/api/mystery/${my.id}/vote`, { guessId: gid })); assert.strictEqual(m1.guesses[0].votes, 1);   // toggles off
+    await ok(D('POST', `/api/mystery/${my.id}/solve`, { guessId: gid }), 404);                              // only the author confirms
+    const solved = await ok(a('POST', `/api/mystery/${my.id}/solve`, { guessId: gid, personId: dRel.id }));
+    assert.strictEqual(solved.status, 'solved'); assert.strictEqual(solved.solved.name, 'Aunt Selam'); assert.strictEqual(solved.solved.personId, dRel.id);
+    assert.ok(db.memories.some(x => x.personId === dRel.id && x.photo && x.photo !== my.photo.split('/').pop() && /Wedding/.test(x.text)), 'the photo became a memory (a copy)');
+    assert.ok((await ok(D('GET', '/api/notifications'))).some(n => /confirmed the name/.test(n.text)), 'helpers are thanked');
+    assert.strictEqual((await ok(D('GET', '/api/mystery'))).length, 0); assert.strictEqual((await ok(D('GET', '/api/mystery?status=solved'))).length, 1);
+    await ok(D('POST', `/api/mystery/${my.id}/guess`, { name: 'Too late' }), 400);
+    await ok(a('POST', `/api/mystery/${my.id}/reopen`, {})); assert.strictEqual((await ok(D('GET', '/api/mystery'))).length, 1);
+    // limits: only 5 photos waiting at a time
+    for (let i = 0; i < 4; i++) await ok(a('POST', '/api/mystery', { photo: PNG, caption: 'more ' + i }));
+    await ok(a('POST', '/api/mystery', { photo: PNG, caption: 'sixth' }), 400);
+    // blocked people do not see each other's photos or guesses
+    await ok(D('POST', `/api/block/${A.id}`, {})); assert.strictEqual((await ok(D('GET', '/api/mystery'))).length, 0); await ok(D('DELETE', `/api/block/${A.id}`));
+    // deleting removes the file; deleting an account removes its photos and guesses
+    await ok(a('DELETE', `/api/mystery/${my.id}`)); assert.strictEqual((await a.get(my.photo)).status, 404);
+    const other = (await ok(a('GET', '/api/mystery')))[0];
+    await ok(D('POST', `/api/mystery/${other.id}/guess`, { name: 'Somebody' }));
+    await ok(D('DELETE', '/api/account', { password: 'password1' }));
+    assert.strictEqual((await ok(a('GET', '/api/mystery')))[0].guesses.length, 0, 'a deleted account takes its guesses with it');
+
     // @@MORE@@
     log('✅ v9 tests passed');
   } catch (e) { log('❌', e); process.exitCode = 1; }

@@ -3,7 +3,8 @@
 
 module.exports = function register(ctx) {
   const { route, send, db, save, uid, clean, notify, files } = ctx;
-  const { userById, searchPlaces, removeFile } = ctx;
+  const { userById, searchPlaces, removeFile, saveImage, isBlocked, publicUser, yearOrNull } = ctx;
+  const { findPerson } = ctx;
   const crypto = require('crypto');
 
   // ======================================================================
@@ -115,4 +116,97 @@ module.exports = function register(ctx) {
     }
     res.writeHead(200, { ...head, 'Content-Length': buf.length }); res.end(buf);
   }, true, true);
+
+  // ======================================================================
+  // Who is this? An old family photo that relatives can name; the person who posted it confirms the right name
+  // ======================================================================
+  if (!db.mystery) db.mystery = [];
+  const MAX_OPEN = 5, PER_DAY = 10, MAX_GUESSES = 3;
+  const inTree = (user, m) => m.treeId === user.treeId && !isBlocked(user.id, m.authorId);
+  const fmtMystery = (m, viewer) => {
+    const a = userById(m.authorId), by = id => { const u = userById(id); return u ? publicUser(u) : { id, name: 'Former member' }; };
+    return { id: m.id, photo: '/api/photos/' + m.photo, caption: m.caption, year: m.year, place: m.place, status: m.status, ts: m.ts,
+      author: a ? publicUser(a) : { id: m.authorId, name: 'Former member' }, mine: m.authorId === viewer.id,
+      guesses: m.guesses.filter(g => !isBlocked(viewer.id, g.userId)).map(g => ({ id: g.id, name: g.name, note: g.note, by: by(g.userId), votes: g.votes.length, iVoted: g.votes.includes(viewer.id), mine: g.userId === viewer.id, right: m.solvedGuess === g.id }))
+        .sort((x, y) => y.votes - x.votes || 0),
+      solved: m.status === 'solved' ? { name: m.solvedName, personId: m.solvedPersonId || null } : null };
+  };
+  route('GET', '/api/mystery', async (req, res, { user, query }) => {
+    const status = query.get('status') === 'solved' ? 'solved' : 'open';
+    const list = db.mystery.filter(m => inTree(user, m) && m.status === status).sort((a, b) => b.ts - a.ts).slice(0, 50);
+    send(res, 200, list.map(m => fmtMystery(m, user)));
+  });
+  route('GET', '/api/mystery/count', async (req, res, { user }) => send(res, 200, { open: db.mystery.filter(m => inTree(user, m) && m.status === 'open' && m.authorId !== user.id).length }));
+  route('POST', '/api/mystery', async (req, res, { user, body }) => {
+    if (user.verified === false) return send(res, 403, { error: 'Please verify your email first (check your inbox).' });
+    if (!body.photo) return send(res, 400, { error: 'Add the photo first.' });
+    if (db.mystery.filter(m => m.authorId === user.id && m.status === 'open').length >= MAX_OPEN) return send(res, 400, { error: 'You have 5 photos waiting for names. Confirm or remove one first.' });
+    if (db.mystery.filter(m => m.authorId === user.id && Date.now() - m.ts < 864e5).length >= PER_DAY) return send(res, 429, { error: 'You are posting very quickly. Try again tomorrow.' });
+    const r = await saveImage(body.photo);
+    if (r.error) return send(res, 400, r);
+    const m = { id: uid(), treeId: user.treeId, authorId: user.id, photo: r.file, caption: clean(body.caption, 300), year: yearOrNull(body.year), place: clean(body.place, 100), status: 'open', ts: Date.now(), guesses: [] };
+    db.mystery.push(m);
+    for (const u of db.users) if (u.treeId === user.treeId && u.id !== user.id && !isBlocked(u.id, user.id)) notify(u.id, 'family', `${user.name} needs help naming someone in an old photo.`, 'family');
+    save(); send(res, 200, fmtMystery(m, user));
+  });
+  const mine = (user, id) => db.mystery.find(x => x.id === id && inTree(user, x));
+  route('POST', '/api/mystery/:id/guess', async (req, res, { user, params, body }) => {
+    const m = mine(user, params.id);
+    if (!m) return send(res, 404, { error: 'Not found.' });
+    if (m.status !== 'open') return send(res, 400, { error: 'This photo has already been named.' });
+    const name = clean(body.name, 80);
+    if (name.length < 2) return send(res, 400, { error: 'Type who you think it is.' });
+    const same = m.guesses.find(g => g.name.toLowerCase() === name.toLowerCase());
+    if (same) { if (!same.votes.includes(user.id)) same.votes.push(user.id); save(); return send(res, 200, fmtMystery(m, user)); }   // the same name counts as agreeing
+    if (m.guesses.filter(g => g.userId === user.id).length >= MAX_GUESSES) return send(res, 400, { error: 'You can suggest up to 3 names per photo.' });
+    m.guesses.push({ id: uid(), userId: user.id, name, note: clean(body.note, 200), votes: [user.id], ts: Date.now() });
+    if (m.authorId !== user.id) notify(m.authorId, 'family', `${user.name} thinks they know someone in your old photo: ${name}.`, 'family');
+    save(); send(res, 200, fmtMystery(m, user));
+  });
+  route('POST', '/api/mystery/:id/vote', async (req, res, { user, params, body }) => {
+    const m = mine(user, params.id), g = m && m.guesses.find(x => x.id === body.guessId);
+    if (!g) return send(res, 404, { error: 'Not found.' });
+    if (m.status !== 'open') return send(res, 400, { error: 'This photo has already been named.' });
+    g.votes = g.votes.includes(user.id) ? g.votes.filter(i => i !== user.id) : [...g.votes, user.id];
+    save(); send(res, 200, fmtMystery(m, user));
+  });
+  // the person who posted it confirms a name; optionally the photo is added to that relative's page as a memory
+  route('POST', '/api/mystery/:id/solve', async (req, res, { user, params, body }) => {
+    const m = mine(user, params.id);
+    if (!m || m.authorId !== user.id) return send(res, 404, { error: 'Not found.' });
+    const g = body.guessId ? m.guesses.find(x => x.id === body.guessId) : null;
+    const name = g ? g.name : clean(body.name, 80);
+    if (!name) return send(res, 400, { error: 'Choose the right name.' });
+    const person = body.personId ? findPerson(user, String(body.personId)) : null;
+    if (body.personId && !person) return send(res, 404, { error: 'Not found.' });
+    m.status = 'solved'; m.solvedName = name; m.solvedGuess = g ? g.id : null; m.solvedPersonId = person ? person.id : null;
+    if (person) {   // a copy, so removing the question later never removes the memory
+      const buf = await files.get(m.photo);
+      if (buf) { const file = crypto.randomBytes(12).toString('hex') + '.' + m.photo.split('.').pop(); await files.put(file, buf);
+        db.memories.push({ id: uid(), treeId: user.treeId, personId: person.id, authorId: user.id, text: [m.caption, m.year ? String(m.year) : '', m.place].filter(Boolean).join(' · '), photo: file, ts: Date.now() }); }
+    }
+    for (const id of new Set(m.guesses.map(x => x.userId))) if (id !== user.id) notify(id, 'family', `${user.name} confirmed the name in the old photo: ${name}. Thank you for helping!`, 'family');
+    save(); send(res, 200, fmtMystery(m, user));
+  });
+  route('POST', '/api/mystery/:id/reopen', async (req, res, { user, params }) => {
+    const m = mine(user, params.id);
+    if (!m || m.authorId !== user.id) return send(res, 404, { error: 'Not found.' });
+    m.status = 'open'; m.solvedName = null; m.solvedGuess = null; m.solvedPersonId = null; save(); send(res, 200, fmtMystery(m, user));
+  });
+  route('DELETE', '/api/mystery/:id', async (req, res, { user, params }) => {
+    const m = db.mystery.find(x => x.id === params.id && x.authorId === user.id);
+    if (!m) return send(res, 404, { error: 'Not found.' });
+    removeFile(m.photo); db.mystery = db.mystery.filter(x => x !== m); save(); send(res, 200, { ok: true });
+  });
+  const baseAllowed = ctx.mediaAllowed;
+  ctx.mediaAllowed = (user, file) => {
+    const m = db.mystery.find(x => x.photo === file);
+    if (m) return inTree(user, m);
+    return baseAllowed ? baseAllowed(user, file) : false;
+  };
+  ctx.deleteHooks.push(user => {
+    db.mystery.filter(m => m.authorId === user.id).forEach(m => removeFile(m.photo));
+    db.mystery = db.mystery.filter(m => m.authorId !== user.id);
+    db.mystery.forEach(m => { m.guesses = m.guesses.filter(g => g.userId !== user.id); m.guesses.forEach(g => { g.votes = g.votes.filter(v => v !== user.id); }); });
+  });
 };

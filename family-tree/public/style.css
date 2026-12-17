@@ -754,3 +754,17 @@ html.easy .feed-grid{grid-template-columns:minmax(0,720px)}html.easy .side-right
 @keyframes vrpulse{50%{box-shadow:0 0 0 12px rgba(192,57,43,.2)}}
 .vr audio{width:100%}
 .comp-bar{flex-wrap:wrap}
+.mystery-list{display:flex;flex-direction:column;gap:12px;max-height:62vh;overflow:auto;padding:2px}
+.mystery-card{padding:0;overflow:hidden;gap:0}
+.mystery-img{width:100%;max-height:340px;object-fit:contain;background:#0e1a24;display:block}
+.mystery-body{padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+.mystery-meta{display:flex;flex-direction:column;gap:2px}
+.mystery-solved{display:flex;align-items:center;gap:6px;color:var(--green)}
+.mystery-solved .i{margin:0}
+.guess{align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px;border:1px solid var(--line);border-radius:var(--r-sm)}
+.guess.right{border-color:var(--green);background:rgba(30,142,90,.08)}
+.guess-form{display:flex;gap:8px}.guess-form input{flex:1;min-width:0}
+.ghost-btn.on{color:var(--pri);border-color:var(--pri);background:var(--soft)}
+/* the first button in a row is the main one by default; explicit classes win */
+.acts button.ghost-btn:first-child{background:var(--card);color:var(--tx);border-color:var(--line)}
+.acts button.primary{background:var(--pri);color:var(--on-pri);border-color:var(--pri)}

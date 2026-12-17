@@ -164,3 +164,7 @@ The top bar is now **Home · Family · Community · Messages · Me**, plus a **C
 - **QR codes:** every invite (Family → Invite relatives) can be shown as a QR code to scan or print, for weddings, funerals and reunions. The code library (`public/qrcode.js`, MIT) runs in the browser; nothing is sent anywhere.
 - **Villages and towns:** Community → Villages and towns. Search any place from the bundled GeoNames list; each place has one public community that the first person to arrive creates. Places in your profile (hometown, neighborhoods) are suggested. A community with other members can't be deleted by its first member.
 - **Voice notes:** a mic button in direct chat, group chat and the post box. Recording happens in the browser (`MediaRecorder`), is uploaded once (max 5 MB, up to 5 minutes), and is only playable by the people who can see the message or post. Deleting a message, post, group or account deletes the file. Browsers that can't record simply don't show the buttons.
+
+## v9: Who is this?
+
+Family → Who is this? Post an old photo with what you know (year, place). Relatives in the same tree suggest names, agree with each other's guesses, and the person who posted it confirms the right one. Confirming thanks everyone who helped and can copy the photo onto that relative's page as a memory. Only people in the same tree can see the photo; blocked people are hidden; you can have 5 photos waiting at a time. Deleting the photo or your account deletes the file.

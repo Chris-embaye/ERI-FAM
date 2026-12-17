@@ -304,3 +304,71 @@ function startVoice(onDone) {
   openModal(h('h3', {}, 'Voice message'), body, h('div', { class: 'acts' }, h('button', { type: 'button', onclick: cancel }, 'Cancel')));
   idle();
 }
+
+// ---------- Who is this? ----------
+async function mysteryOpenCount() { try { return (await api('GET', '/api/mystery/count')).open; } catch { return 0; } }
+
+function openMysteryForm(after) {
+  const file = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', 'aria-label': 'Photo' });
+  const caption = h('input', { placeholder: 'What do you know about it? (optional)', maxlength: 300 });
+  const year = h('input', { type: 'number', placeholder: 'Year (about)', min: 1800, max: new Date().getFullYear() });
+  const place = h('input', { placeholder: 'Place (optional)', maxlength: 100 });
+  const err = h('div', { class: 'error' });
+  const go = h('button', { type: 'button', class: 'primary', onclick: async () => {
+    if (!file.files[0]) { err.textContent = 'Add the photo first.'; return; }
+    go.disabled = true;
+    const r = await act(async () => api('POST', '/api/mystery', { photo: await shrinkImage(file.files[0]), caption: caption.value, year: year.value, place: place.value }), err);
+    go.disabled = false;
+    if (r) { closeModal(); toast('Posted. Your relatives can help now.'); if (typeof after === 'function') after(); else openMystery(); }
+  } }, 'Ask my family');
+  openModal(h('h3', {}, 'Who is this?'), h('p', { class: 'muted' }, 'Add an old photo. Relatives in your tree can suggest who is in it, and you confirm the right name.'),
+    h('label', {}, 'Photo', file), h('label', {}, 'About the photo', caption), h('div', { class: 'row' }, h('label', { style: 'flex:1' }, 'Year', year), h('label', { style: 'flex:2' }, 'Place', place)), err,
+    h('div', { class: 'acts' }, h('button', { type: 'button', class: 'ghost-btn', onclick: closeModal }, 'Close'), go));
+}
+
+function mysteryCard(m, reload) {
+  const err = h('div', { class: 'error' });
+  const guessIn = h('input', { placeholder: 'Who do you think this is?', maxlength: 80, 'aria-label': 'Who do you think this is?' });
+  const refresh = () => reload();
+  const suggest = async () => { if (!guessIn.value.trim()) return; const r = await act(() => api('POST', `/api/mystery/${m.id}/guess`, { name: guessIn.value }), err); if (r) refresh(); };
+  guessIn.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); suggest(); } };
+  const confirmFor = g => {
+    const sel = h('select', { 'aria-label': 'Add the photo to this person’s page' }, h('option', { value: '' }, 'Do not add to a page'),
+      ...(typeof people !== 'undefined' ? people : []).map(p => h('option', { value: p.id, selected: p.name.toLowerCase() === g.name.toLowerCase() ? 'selected' : null }, p.name)));
+    const e2 = h('div', { class: 'error' });
+    openModal(h('h3', {}, `Confirm: ${g.name}`), h('p', { class: 'muted' }, 'Everyone who helped will be thanked. You can also keep the photo as a memory on their page.'), h('label', {}, 'Add the photo to', sel), e2,
+      h('div', { class: 'acts' }, h('button', { type: 'button', class: 'ghost-btn', onclick: closeModal }, 'Cancel'),
+        h('button', { type: 'button', class: 'primary', onclick: async () => { const r = await act(() => api('POST', `/api/mystery/${m.id}/solve`, { guessId: g.id, personId: sel.value || undefined }), e2); if (r) { closeModal(); toast('Confirmed. Thank you!'); refresh(); } } }, 'Confirm')));
+  };
+  return h('div', { class: 'card mystery-card' },
+    h('img', { class: 'mystery-img', src: m.photo, alt: m.caption || 'Old family photo', loading: 'lazy' }),
+    h('div', { class: 'mystery-body' },
+      h('div', { class: 'mystery-meta' }, h('b', {}, [m.year, m.place].filter(Boolean).join(' · ') || 'Old photo'), h('small', { class: 'muted' }, `Posted by ${m.author.name} · ${ago(m.ts)}`)),
+      m.caption ? h('div', { dir: 'auto' }, m.caption) : null,
+      m.solved ? h('div', { class: 'mystery-solved' }, ic('check'), h('b', {}, `Named: ${m.solved.name}`)) : null,
+      ...m.guesses.map(g => h('div', { class: 'mini guess' + (g.right ? ' right' : '') },
+        h('div', { class: 'grow' }, h('b', {}, g.name), g.note ? h('small', { class: 'muted', style: 'display:block', dir: 'auto' }, g.note) : null, h('small', { class: 'muted' }, g.by.name)),
+        h('small', { class: 'muted' }, g.votes === 1 ? '1 agrees' : `${g.votes} agree`),
+        m.status === 'open' ? h('button', { type: 'button', class: 'ghost-btn sm' + (g.iVoted ? ' on' : ''), onclick: async () => { if (await act(() => api('POST', `/api/mystery/${m.id}/vote`, { guessId: g.id }), err)) refresh(); } }, g.iVoted ? 'You agree' : 'I agree') : null,
+        m.status === 'open' && m.mine ? h('button', { type: 'button', class: 'primary sm', onclick: () => confirmFor(g) }, 'This is right') : null)),
+      m.status === 'open' ? h('div', { class: 'guess-form' }, guessIn, h('button', { type: 'button', class: 'primary', onclick: suggest }, 'Suggest')) : null,
+      err,
+      m.mine ? h('div', { class: 'acts', style: 'justify-content:flex-start' },
+        m.status === 'solved' ? h('button', { type: 'button', class: 'ghost-btn sm', onclick: async () => { if (await act(() => api('POST', `/api/mystery/${m.id}/reopen`, {}))) refresh(); } }, 'Ask again') : null,
+        h('button', { type: 'button', class: 'ghost-btn sm', onclick: async () => { if (confirm('Delete this photo?') && await act(() => api('DELETE', `/api/mystery/${m.id}`))) refresh(); } }, 'Delete')) : null));
+}
+
+async function openMystery(status = 'open') {
+  const list = h('div', { class: 'mystery-list' });
+  const tabs = h('div', { class: 'gtabs', role: 'tablist' });
+  const load = async () => {
+    put(tabs, ...[['open', 'Waiting for names'], ['solved', 'Named']].map(([k, label]) => h('button', { type: 'button', role: 'tab', class: k === status ? 'on' : '', onclick: () => { status = k; load(); } }, label)));
+    const items = await api('GET', '/api/mystery?status=' + status).catch(() => []);
+    put(list, ...(items.length ? items.map(m => mysteryCard(m, load)) : [h('p', { class: 'muted', style: 'padding:14px 0' }, status === 'open' ? 'No photos are waiting. Add an old photo and ask your family who is in it.' : 'Nothing has been named yet.')]));
+    if (window.loadFamilyHub && !$('view-family').classList.contains('hidden')) loadFamilyHub();
+    if (window.refreshSummary) refreshSummary();
+  };
+  openModal(h('h3', {}, 'Who is this?'), h('div', { class: 'acts', style: 'justify-content:flex-start;margin:0 0 6px' }, h('button', { type: 'button', class: 'primary', onclick: () => openMysteryForm() }, ic('plus'), h('span', {}, 'Add a photo'))), tabs, list,
+    h('div', { class: 'acts' }, h('button', { type: 'button', onclick: closeModal }, 'Close')));
+  load();
+}
