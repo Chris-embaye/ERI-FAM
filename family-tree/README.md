@@ -64,6 +64,11 @@ docker build -t eri-fam . && docker run -p 8080:8080 -v erifam-data:/data eri-fa
 ```
 Put it behind HTTPS (Caddy, nginx, Cloud Run, Fly.io…) and set `NODE_ENV=production`, `BASE_URL`, `TRUST_PROXY=1`, `SMTP_URL`/`MAIL_FROM` and (recommended) `DATABASE_URL`. Phone/background push needs HTTPS. The session cookie is marked `Secure` automatically when the proxy sends `X-Forwarded-Proto: https`.
 
+**One-click hosts** (config files are in this folder, not yet tried on a live account):
+- **Render:** New → Blueprint → pick the repo (`render.yaml`). It mounts a persistent disk at `/data`, so file storage survives restarts. Fill in `BASE_URL`, `SMTP_URL`, `MAIL_FROM`, `VAPID_SUBJECT` in the dashboard.
+- **Fly.io:** `fly launch --no-deploy --copy-config`, `fly volumes create eri_fam_data --size 1`, `fly secrets set BASE_URL=… SMTP_URL=… MAIL_FROM=…`, `fly deploy` (`fly.toml`).
+- Keep **one instance** only: live chat and file storage assume a single server (with `DATABASE_URL` the database lock enforces it).
+
 ## Storage modes
 - **Files (default):** `DATA_DIR/db.json` + `DATA_DIR/uploads/`. Zero setup; back up with `node backup.js` or `BACKUP_DIR`.
 - **PostgreSQL (`DATABASE_URL`):** each data collection is stored as a JSONB row in `eri_state` and photos in `eri_files`; the app creates both tables itself. This survives redeploys on hosts with throw-away disks. Back it up with `pg_dump` or your provider's managed backups (`BACKUP_DIR` is ignored in this mode).
@@ -73,6 +78,12 @@ Put it behind HTTPS (Caddy, nginx, Cloud Run, Fly.io…) and set `NODE_ENV=produ
 ## Email and push
 - **Email:** with `SMTP_URL` set, verification and reset emails are sent for real (header-injection safe, UTF-8, TLS enforced for logins). Without it they are printed to the console and `outbox.log` for testing.
 - **Push notifications:** *Settings → Turn on alerts* subscribes the device with standard Web Push (VAPID keys are generated on first use and stored with your data, so subscriptions survive restarts). People with the app open get the instant live update; everyone else gets a push on their phone/desktop. Only the real push services (Google, Mozilla, Apple, Microsoft) are accepted as endpoints, and dead subscriptions are removed automatically. iPhone requires installing the site to the Home Screen first. Needs HTTPS.
+
+## Tree, photos and getting started
+- **Tree:** a *Find in tree* box jumps to anyone; the selected person gets a floating **+ Parent / Spouse / Child / Sibling** bar; every person with descendants has a **−/+** button that hides or shows their branch (remembered per browser); pictures appear in the boxes (a person with an account uses their own profile photo, for everyone else you can upload one).
+- **Profiles:** profile photo and **cover photo**. **Settings → Preview how others see me** shows exactly what a stranger sees.
+- **New accounts** get a *Get started* checklist on the home feed; the feed shows loading placeholders and a friendly empty state. Every post has a **Report** button.
+- Emails follow the language chosen at sign-up (or later in the menu).
 
 ## Languages (English, Tigrinya, Arabic)
 - Short labels live in `public/i18n.js`. Everything else is translated by `public/translate.js` from the phrase book in `public/phrases.js`: exact phrases, templates with names/numbers (`{0}`), kinship labels ("Your uncle", "2nd cousin, 1× removed"), pop-up dialogs, server error messages and notifications. Switching language is instant and switching back restores the English.
@@ -87,6 +98,6 @@ Put it behind HTTPS (Caddy, nginx, Cloud Run, Fly.io…) and set `NODE_ENV=produ
 ## Known limits (honest list)
 - The email, push and Postgres code is tested against local mock servers and a local Postgres, not against a real mail provider, real Google/Apple push services or a hosted database — do one real end-to-end check after deploying.
 - The Terms and Privacy pages are templates with `[bracketed]` gaps: fill them in and have them reviewed by a lawyer before launch.
-- Tigrinya and Arabic now cover every screen and message but are first drafts that need native-speaker review (see *Languages*). Emails are English only.
+- Tigrinya and Arabic now cover every screen and message but are first drafts that need native-speaker review (see *Languages*). Emails (verification and password reset) are sent in the language each person chose, but that wording is also a first draft (`mailtext.js`).
 - No mobile-store app (the site is responsive and installable from the browser; it can be wrapped later).
 - Rate limiting is per-process and in-memory.

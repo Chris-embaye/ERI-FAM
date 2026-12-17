@@ -53,7 +53,8 @@ module.exports = function register(ctx) {
   ctx.mail = mail;
   ctx.sendVerification = (user, req) => {
     const token = issueToken(user.id, 'verify', 3 * 864e5);
-    mail(user.email, 'Verify your Eri-Fam email', `Hi ${user.name},\n\nConfirm your email to unlock finding friends and relatives:\n${baseUrl(req)}/verify/${token}\n`);
+    const m = require('./mailtext').verifyMail(user.lang, user.name, `${baseUrl(req)}/verify/${token}`);
+    mail(user.email, m.subject, m.text);
     return token;
   };
   const dev = token => (process.env.NODE_ENV !== 'production' ? { devToken: token } : {});
@@ -76,7 +77,8 @@ module.exports = function register(ctx) {
     let token = null;
     if (u) {
       token = issueToken(u.id, 'reset', 3600e3);
-      mail(u.email, 'Reset your Eri-Fam password', `Reset your password (valid for 1 hour):\n${baseUrl(req)}/reset/${token}\n\nIf you didn't ask for this, ignore this email.\n`);
+      const m = require('./mailtext').resetMail(u.lang, `${baseUrl(req)}/reset/${token}`);
+      mail(u.email, m.subject, m.text);
     }
     send(res, 200, { ok: true, ...(token ? dev(token) : {}) }); // same answer whether or not the account exists
   }, false);
@@ -204,9 +206,34 @@ module.exports = function register(ctx) {
     send(res, 200, { avatar: '/api/avatars/' + r.file });
   });
   route('DELETE', '/api/avatar', async (req, res, { user }) => { removeFile(user.avatar); user.avatar = null; save(); send(res, 200, { ok: true }); });
+  // cover photo for your own profile page
+  route('PUT', '/api/cover', async (req, res, { user, body }) => {
+    const r = await saveImage(body.photo);
+    if (r.error) return send(res, 400, { error: r.error });
+    removeFile(user.cover); user.cover = r.file; save();
+    send(res, 200, { cover: '/api/avatars/' + r.file });
+  });
+  route('DELETE', '/api/cover', async (req, res, { user }) => { removeFile(user.cover); user.cover = null; save(); send(res, 200, { ok: true }); });
+  // a picture for someone in your tree (people with their own account use their own avatar instead)
+  route('PUT', '/api/people/:id/photo', async (req, res, { user, params, body }) => {
+    const p = findPerson(user, params.id);
+    if (!p) return send(res, 404, { error: 'Not found.' });
+    if (p.claimedBy && p.claimedBy !== user.id) return send(res, 400, { error: `${p.name} has an account — they choose their own photo.` });
+    const r = await saveImage(body.photo);
+    if (r.error) return send(res, 400, { error: r.error });
+    removeFile(p.photo); p.photo = r.file; save();
+    send(res, 200, { photo: '/api/avatars/' + r.file });
+  });
+  route('DELETE', '/api/people/:id/photo', async (req, res, { user, params }) => {
+    const p = findPerson(user, params.id);
+    if (!p) return send(res, 404, { error: 'Not found.' });
+    removeFile(p.photo); p.photo = null; save(); send(res, 200, { ok: true });
+  });
   route('GET', '/api/avatars/:file', async (req, res, { user, params }) => {
-    const owner = db.users.find(u => u.avatar === params.file);
-    if (!owner || !/^[a-f0-9]+\.(png|jpg|webp)$/.test(params.file)) return send(res, 404, { error: 'Not found.' });
+    if (!/^[a-f0-9]+\.(png|jpg|webp)$/.test(params.file)) return send(res, 404, { error: 'Not found.' });
+    const owner = db.users.find(u => u.avatar === params.file || u.cover === params.file)
+      || db.people.find(p => p.photo === params.file && p.treeId === user.treeId);   // tree pictures: members of that tree only
+    if (!owner) return send(res, 404, { error: 'Not found.' });
     const type = { png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp' }[path.extname(params.file).slice(1)];
     const buf = await ctx.files.get(params.file);
     if (!buf) return send(res, 404, { error: 'Not found.' });
@@ -231,7 +258,7 @@ module.exports = function register(ctx) {
     db.posts = db.posts.filter(p => p.authorId !== user.id);
     db.posts.forEach(p => { p.likes = p.likes.filter(x => x !== user.id); p.comments = p.comments.filter(c => c.authorId !== user.id); });
     db.tokens = db.tokens.filter(t => t.userId !== user.id);
-    removeFile(user.avatar);
+    removeFile(user.avatar); removeFile(user.cover);
   });
 
   // ======================================================================

@@ -79,7 +79,7 @@ $('auth-form').onsubmit = async e => {
   try {
     if (authMode === 'signup') {
       await api('POST', '/api/signup', { name: $('f-name').value, email: $('f-email').value, password: $('f-password').value,
-        birthYear: $('f-birth').value, gender: $('f-gender').value, invite: inviteToken });
+        birthYear: $('f-birth').value, gender: $('f-gender').value, invite: inviteToken, lang: LANG });
       if (inviteToken) history.replaceState(null, '', '/');
       await boot();
     } else if (authMode === 'login') {
@@ -121,6 +121,8 @@ async function boot() {
     return;
   }
   $('auth').classList.add('hidden'); $('app').classList.remove('hidden');
+  if (!localStorage.getItem('lang') && me.lang && me.lang !== LANG) setLang(me.lang);
+  else if (me.lang !== LANG) api('PUT', '/api/lang', { lang: LANG }).catch(() => {});
   await loadPeople();
   selectedId = me.personId;
   if (window.initExtras) initExtras();
@@ -132,8 +134,40 @@ async function loadPeople() {
 }
 
 // ---------- tree layout ----------
-const NW = 150, NH = 52, GX = 28, GY = 110;
-function layout() {
+const NW = 176, NH = 54, GX = 28, GY = 110;
+
+// ----- collapsing branches: hiding someone's descendants keeps big trees readable -----
+let collapsed = new Set(JSON.parse(localStorage.getItem('collapsed') || '[]'));
+const childrenOf = id => people.filter(p => p.fatherId === id || p.motherId === id);
+// You and your own ancestors are never hidden, so you can always see where you are.
+function protectedIds() {
+  const byId = new Map(people.map(p => [p.id, p])), keep = new Set();
+  for (const stack = me ? [me.personId] : []; stack.length;) { const p = byId.get(stack.pop()); if (p && !keep.has(p.id)) { keep.add(p.id); stack.push(p.fatherId, p.motherId); } }
+  return keep;
+}
+// everyone who disappears when the branches under `roots` are collapsed
+function hiddenFor(roots, keep = protectedIds()) {
+  const hidden = new Set(), byId = new Map(people.map(p => [p.id, p])), stack = [...roots].filter(id => byId.has(id));
+  while (stack.length) for (const c of childrenOf(stack.pop())) if (!hidden.has(c.id) && !keep.has(c.id)) { hidden.add(c.id); stack.push(c.id); }
+  for (const id of [...hidden]) { // people who married into a hidden branch go with it
+    const sp = byId.get(byId.get(id).spouseId);
+    if (sp && !hidden.has(sp.id) && !keep.has(sp.id) && ![sp.fatherId, sp.motherId].some(x => x && byId.has(x) && !hidden.has(x))) hidden.add(sp.id);
+  }
+  return hidden;
+}
+const hiddenIds = () => hiddenFor(collapsed);
+const visiblePeople = () => { const h = hiddenIds(); return people.filter(p => !h.has(p.id)); };
+const descendantCount = id => hiddenFor([id]).size;
+function toggleBranch(id) {
+  const p = people.find(x => x.id === id), ids = [id, p && p.spouseId].filter(Boolean);
+  const on = !collapsed.has(id);
+  ids.forEach(x => (on ? collapsed.add(x) : collapsed.delete(x)));
+  localStorage.setItem('collapsed', JSON.stringify([...collapsed]));
+  draw(); fit();
+}
+
+function layout(list = visiblePeople()) {
+  const people = list; // (shadows the global on purpose: only visible people are laid out)
   const byId = new Map(people.map(p => [p.id, p]));
   const gen = new Map();
   people.forEach(p => gen.set(p.id, 0));
@@ -194,9 +228,11 @@ function draw() {
   $('empty').classList.toggle('hidden', people.length > 0);
   if (!me) return;
   const root = el('g', { id: 'root' }); svg.appendChild(root);
-  const { pos, byId } = layout();
+  const vis = visiblePeople(), { pos, byId } = layout(vis);
+  const defs = el('defs'); defs.appendChild(el('clipPath', { id: 'avclip' })).appendChild(el('circle', { cx: 28, cy: NH / 2, r: 16 }));
+  svg.appendChild(defs);
   const links = el('g'), nodes = el('g'); root.append(links, nodes);
-  for (const p of people) {
+  for (const p of vis) {
     const c = pos.get(p.id);
     if (p.spouseId && byId.has(p.spouseId) && p.id < p.spouseId) {
       const s = pos.get(p.spouseId);
@@ -209,22 +245,69 @@ function draw() {
       links.appendChild(el('path', { class: 'link', d: `M${px},${py} V${my} H${c.x} V${cy}` }));
     }
   }
-  for (const p of people) {
+  for (const p of vis) {
     const c = pos.get(p.id);
     const g = el('g', { class: 'node' + (p.gender === 'female' ? ' female' : '') + (p.id === selectedId ? ' sel' : '') + (p.id === me.personId ? ' me' : ''), transform: `translate(${c.x - NW / 2},${c.y - NH / 2})` });
     g.appendChild(el('rect', { width: NW, height: NH }));
     g.appendChild(el('rect', { class: 'accent', x: 14, y: 0, width: NW - 28, height: 3, rx: 1.5 }));
-    g.appendChild(el('text', { x: NW / 2, y: 22 }, shortName(p.name)));
+    const hue = [...p.name].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) % 360, 7);
+    if (p.photo) g.appendChild(el('image', { href: p.photo, x: 12, y: NH / 2 - 16, width: 32, height: 32, preserveAspectRatio: 'xMidYMid slice', 'clip-path': 'url(#avclip)' }));
+    else {
+      g.appendChild(el('circle', { cx: 28, cy: NH / 2, r: 16, fill: `hsl(${hue} 55% 45%)` }));
+      g.appendChild(el('text', { class: 'ini', x: 28, y: NH / 2 + 5 }, [...p.name.trim()][0].toUpperCase()));
+    }
+    g.appendChild(el('text', { class: 'nm', x: (44 + NW) / 2, y: 22 }, shortName(p.name)));
     const yrs = [p.birthYear || '', p.deathYear ? '– ' + p.deathYear : ''].join(' ').trim();
     // the years are wrapped in a bidi isolate so "1925 – 2001" keeps its order inside right-to-left text
-    g.appendChild(el('text', { class: 'sub', x: NW / 2, y: 40 }, (p.id === me.personId ? t('you') + (yrs ? ' · ' : '') : '') + (yrs ? '\u2066' + yrs + '\u2069' : '')));
+    g.appendChild(el('text', { class: 'sub', x: (44 + NW) / 2, y: 41 }, (p.id === me.personId ? t('you') + (yrs ? ' · ' : '') : '') + (yrs ? '\u2066' + yrs + '\u2069' : '')));
     g.addEventListener('click', ev => { ev.stopPropagation(); select(p.id); });
+    const kids = descendantCount(p.id);
+    if (kids) { // expand / collapse the branch below this person
+      const off = collapsed.has(p.id), tg = el('g', { class: 'toggle' + (off ? ' off' : ''), transform: `translate(${NW / 2},${NH})` });
+      tg.appendChild(el('title', {}, off ? 'Show branch' : 'Hide branch'));
+      tg.appendChild(el('circle', { r: 10 })); tg.appendChild(el('text', { y: 4 }, off ? '+' + kids : '−'));
+      tg.addEventListener('click', ev => { ev.stopPropagation(); toggleBranch(p.id); });
+      tg.addEventListener('pointerdown', ev => ev.stopPropagation());
+      g.appendChild(tg);
+    }
     nodes.appendChild(g);
   }
-  applyView();
   svg._pos = pos;
+  applyView();
 }
-function applyView() { const r = $('root'); if (r) r.setAttribute('transform', `translate(${view.x},${view.y}) scale(${view.k})`); }
+function applyView() { const r = $('root'); if (r) r.setAttribute('transform', `translate(${view.x},${view.y}) scale(${view.k})`); positionQuick(); }
+// the little "+ Parent / + Spouse / + Child / + Sibling" bar that follows the selected person
+function positionQuick() {
+  const q = $('quick'), pos = $('svg')._pos, c = pos && selectedId && pos.get(selectedId);
+  if (!c || mode === 'add' || !me) return q.classList.add('hidden');
+  q.classList.remove('hidden');
+  const W = $('canvas').clientWidth, w = q.offsetWidth || 300;
+  q.style.left = Math.max(8, Math.min(W - w - 8, view.x + c.x * view.k - w / 2)) + 'px';
+  q.style.top = (view.y + (c.y + NH) * view.k + 20) + 'px';
+}
+document.querySelectorAll('#quick [data-q]').forEach(b => b.onclick = ev => { ev.stopPropagation(); document.querySelector(`#panel [data-rel="${b.dataset.q}"]`).click(); });
+// bring one person to the middle of the screen
+function focusPerson(id) {
+  const c = $('svg')._pos && $('svg')._pos.get(id); if (!c) return;
+  const W = $('canvas').clientWidth, H = $('canvas').clientHeight, k = Math.min(1.2, Math.max(0.8, view.k));
+  view = { k, x: W / 2 - c.x * k, y: H / 2 - c.y * k }; applyView();
+}
+// "Find in tree" box on the toolbar
+const tf = $('tree-find'), tfr = $('tree-find-results');
+tf.addEventListener('input', () => {
+  const q = tf.value.trim().toLowerCase();
+  tfr.replaceChildren();
+  if (q.length < 1) return tfr.classList.add('hidden');
+  const hits = people.filter(p => p.name.toLowerCase().includes(q)).slice(0, 7);
+  tfr.classList.toggle('hidden', !hits.length);
+  hits.forEach(p => tfr.append(h('button', { type: 'button', class: 'tf-row', onclick: () => {
+    tf.value = ''; tfr.classList.add('hidden');
+    if (hiddenIds().has(p.id)) { collapsed.clear(); localStorage.setItem('collapsed', '[]'); }
+    select(p.id); focusPerson(p.id);
+  } }, avatar({ name: p.name, avatar: p.photo }, 26), h('span', {}, p.name), p.birthYear && h('small', {}, p.birthYear))));
+});
+tf.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); const b = tfr.querySelector('.tf-row'); if (b) b.click(); } });
+document.addEventListener('click', e => { if (!e.target.closest('#tree-find, #tree-find-results')) tfr.classList.add('hidden'); });
 function fit() {
   const pos = $('svg')._pos; if (!pos || !pos.size) return;
   const W = $('canvas').clientWidth, H = $('canvas').clientHeight;
@@ -240,19 +323,19 @@ $('fit').onclick = fit;
 
 // standalone SVG (explicit colours) for image download / printing
 function treeSvgString() {
-  const { pos, byId } = layout();
+  const vis = visiblePeople(), { pos, byId } = layout(vis);
   const xs = [...pos.values()].map(p => p.x), ys = [...pos.values()].map(p => p.y);
   const pad = 30, minX = Math.min(...xs) - NW / 2 - pad, minY = Math.min(...ys) - NH / 2 - pad;
   const W = Math.max(...xs) + NW / 2 + pad - minX, H = Math.max(...ys) + NH / 2 + pad - minY + 24;
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   let out = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="${minX} ${minY} ${W} ${H}" font-family="system-ui,Arial,sans-serif"><rect x="${minX}" y="${minY}" width="${W}" height="${H}" fill="#fff"/>`;
-  for (const p of people) {
+  for (const p of vis) {
     const c = pos.get(p.id);
     if (p.spouseId && byId.has(p.spouseId) && p.id < p.spouseId) { const s = pos.get(p.spouseId); out += `<line x1="${Math.min(c.x, s.x) + NW / 2}" x2="${Math.max(c.x, s.x) - NW / 2}" y1="${c.y}" y2="${c.y}" stroke="#B5547A" stroke-width="2"/>`; }
     const parents = [p.fatherId, p.motherId].filter(id => id && pos.has(id)).map(id => pos.get(id));
     if (parents.length) { const px = parents.reduce((a, b) => a + b.x, 0) / parents.length, py = parents[0].y + NH / 2, cy = c.y - NH / 2, my = (py + cy) / 2; out += `<path d="M${px},${py} V${my} H${c.x} V${cy}" stroke="#8a8d91" stroke-width="1.5" fill="none"/>`; }
   }
-  for (const p of people) {
+  for (const p of vis) {
     const c = pos.get(p.id), yrs = [p.birthYear || '', p.deathYear ? '– ' + p.deathYear : ''].join(' ').trim();
     out += `<rect x="${c.x - NW / 2}" y="${c.y - NH / 2}" width="${NW}" height="${NH}" rx="10" fill="#fff" stroke="${p.gender === 'female' ? '#B5547A' : '#0B6E5B'}" stroke-width="1.5"/>`
       + `<text x="${c.x}" y="${c.y - 4}" text-anchor="middle" font-size="13" fill="#0F1F2E">${esc(shortName(p.name))}</text>`
@@ -310,6 +393,21 @@ function renderPanel() {
   $('p-meta').textContent = [p.birthYear && t('born_l') + ' ' + p.birthYear, p.deathYear && t('died_l') + ' ' + p.deathYear, p.birthPlace].filter(Boolean).join(' · ');
   const badge = $('p-badge'); badge.replaceChildren();
   badge.append(h('span', { class: 'badge' + (p.claimed ? ' on' : '') }, p.id === me.personId ? 'This is you' : p.claimed ? 'Has an account' : 'No account yet'));
+  // picture: people with their own account use their profile photo; for everyone else you can add one
+  const ph = $('p-photo'); ph.replaceChildren(avatar({ name: p.name, avatar: p.photo }, 64));
+  if (!p.claimed || p.id === me.personId) {
+    if (p.id === me.personId) ph.append(h('span', { class: 'muted' }, 'Your profile photo shows here.'));
+    else {
+      const f = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', class: 'hidden' });
+      f.onchange = async () => {
+        if (!f.files[0]) return;
+        const photo = await shrinkImage(f.files[0], 512);
+        if (await act(() => api('PUT', `/api/people/${p.id}/photo`, { photo }))) { await loadPeople(); renderPanel(); }
+      };
+      ph.append(f, h('button', { class: 'ghost-btn', type: 'button', onclick: () => f.click() }, ic('image'), h('span', {}, p.photo ? 'Change photo' : 'Add photo')),
+        ...(p.photo ? [h('button', { class: 'ghost-btn', type: 'button', onclick: async () => { if (await act(() => api('DELETE', `/api/people/${p.id}/photo`))) { await loadPeople(); renderPanel(); } } }, 'Remove')] : []));
+    }
+  }
 
   const rel = $('p-rel');
   rel.classList.add('hidden');
@@ -340,6 +438,7 @@ function renderPanel() {
   $('delete-btn').classList.toggle('hidden', p.claimed || adding);
   if (adding) $('pf-name').focus();
   if (window.renderMemories) renderMemories(p, adding);
+  positionQuick();
 }
 $('panel-close').onclick = () => { selectedId = null; draw(); renderPanel(); };
 document.querySelectorAll('[data-rel]').forEach(btn => btn.onclick = () => { mode = 'add'; addRel = btn.dataset.rel; renderPanel(); });
@@ -368,6 +467,7 @@ $('delete-btn').onclick = async () => {
 $('invite-btn').onclick = async () => {
   try {
     const { token } = await api('POST', `/api/people/${selectedId}/invite`);
+    me.invited = true;
     const link = `${location.origin}/join/${token}`;
     const inp = $('invite-link'); inp.value = link; inp.classList.remove('hidden');
     try { await navigator.clipboard.writeText(link); setBtn($('invite-btn'), 'check', 'Link copied'); } catch { inp.select(); }

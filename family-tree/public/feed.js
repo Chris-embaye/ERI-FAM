@@ -30,6 +30,7 @@ function renderSides() {
     if (unclaimed.length) cards.push(h('div', { class: 'card' }, h('b', { class: 'card-title' }, ic('mail'), 'Invite your relatives'), h('small', { class: 'muted' }, 'Send a link so they can join the tree.'),
       ...unclaimed.map(p => h('div', { class: 'mini' }, h('span', {}, p.name), h('button', { class: 'wa ghost-btn sm', style: 'margin-inline-start:auto', onclick: async () => {
         const r = await act(() => api('POST', `/api/people/${p.id}/invite`)); if (!r) return;
+        me.invited = true;
         window.open('https://wa.me/?text=' + encodeURIComponent(inviteMessage(p, `${location.origin}/join/${r.token}`)), '_blank', 'noopener');
       } }, ic('whatsapp'), h('span', {}, 'WhatsApp'))))));
     if (sug.length) cards.push(h('div', { class: 'card' }, h('b', {}, t('suggestions')),
@@ -46,17 +47,20 @@ function renderSides() {
 // ---------- feed ----------
 function loadFeedView() {
   $('comp-av').replaceChildren(avatar(me, 40));
+  paintAudience();
+  renderChecklist();
   renderSides();
   loadPosts(true);
 }
 async function loadPosts(reset) {
+  if (reset) $('posts').replaceChildren(h('div', { class: 'card skeleton' }), h('div', { class: 'card skeleton' }));
   const posts = await api('GET', '/api/feed' + (!reset && feedOldest ? `?before=${feedOldest}` : '')).catch(() => []);
   const box = $('posts');
   if (reset) { box.replaceChildren(); feedOldest = null; }
   posts.forEach(p => box.append(renderPost(p)));
   if (posts.length) feedOldest = posts[posts.length - 1].ts;
   $('more-posts').classList.toggle('hidden', posts.length < 20);
-  if (reset && !posts.length) box.append(h('div', { class: 'card muted', style: 'text-align:center;padding:30px' }, t('no_posts')));
+  if (reset && !posts.length) box.append(h('div', { class: 'card empty-card' }, ic('chat', 'big'), h('b', {}, t('no_posts')), h('button', { class: 'primary', onclick: () => $('comp-text').focus() }, 'Write a post')));
 }
 $('more-posts').onclick = () => loadPosts(false);
 
@@ -104,6 +108,7 @@ function renderPost(p) {
   root.append(
     h('div', { class: 'post-head' }, h('span', { style: 'cursor:pointer', onclick: () => openProfile(p.author.id) }, avatar(p.author, 40)),
       h('div', { class: 'grow' }, h('b', { onclick: () => openProfile(p.author.id) }, p.author.name), h('small', { style: 'display:block' }, `${ago(p.ts)} · ${p.audience === 'friends' ? t('aud_friends') : t('aud_family')}`)),
+      !p.mine && h('button', { class: 'ghost-btn', title: 'Report this post', 'aria-label': 'Report this post', onclick: () => reportUser(p.author, p.id) }, ic('flag')),
       p.mine && h('button', { class: 'ghost-btn', onclick: async () => { if (confirm('Delete this post?')) { await act(() => api('DELETE', '/api/posts/' + p.id)); root.remove(); } } }, ic('x'))),
     p.text && h('div', { class: 'post-text', dir: 'auto' }, p.text),
     p.photo ? h('img', { class: 'post-photo', src: p.photo, alt: 'Post photo', loading: 'lazy' }) : '',
@@ -128,6 +133,7 @@ async function openProfile(userId) {
   const u = r.user, self = r.relation === 'self';
   const hue = [...u.name].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 360, 7);
   const actions = h('div', { class: 'acts' });
+  const coverStyle = u.cover ? `background:center/cover url(${u.cover})` : `background:linear-gradient(135deg,hsl(${hue} 60% 55%),hsl(${(hue + 60) % 360} 60% 40%))`;
   if (self) {
     const f = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', class: 'hidden' });
     f.onchange = async () => {
@@ -136,7 +142,16 @@ async function openProfile(userId) {
       const ok = await act(() => api('PUT', '/api/avatar', { photo }));
       if (ok) { me.avatar = ok.avatar; renderChrome(); openProfile(me.id); }
     };
-    actions.append(h('button', { onclick: () => f.click() }, ic('image'), h('span', {}, t('edit_photo'))), f, h('button', { onclick: () => showView('settings') }, t('settings')));
+    const cf = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', class: 'hidden' });
+    cf.onchange = async () => {
+      if (!cf.files[0]) return;
+      const photo = await shrinkImage(cf.files[0], 1600);
+      const ok = await act(() => api('PUT', '/api/cover', { photo }));
+      if (ok) { me.cover = ok.cover; openProfile(me.id); }
+    };
+    actions.append(h('button', { onclick: () => f.click() }, ic('image'), h('span', {}, t('edit_photo'))), f,
+      h('button', { onclick: () => cf.click() }, ic('image'), h('span', {}, u.cover ? 'Change cover' : 'Add cover photo')), cf,
+      h('button', { onclick: () => showView('settings') }, t('settings')));
   } else {
     if (r.canMessage) actions.append(h('button', { onclick: () => openChatWith(u) }, ic('chat'), h('span', {}, t('message'))));
     if (r.connection && r.connection.status === 'connected') actions.append(h('span', { class: 'tag ok' }, ic('check'), r.connection.kind || 'Connected'));
@@ -152,9 +167,39 @@ async function openProfile(userId) {
   const postsBox = h('div', { class: 'col' });
   body.replaceChildren(
     h('div', { class: 'profile-wrap' },
-      h('div', { class: 'cover', style: `background:linear-gradient(135deg,hsl(${hue} 60% 55%),hsl(${(hue + 60) % 360} 60% 40%))` }),
+      h('div', { class: 'cover', style: coverStyle }),
       h('div', { class: 'profile-head' }, avatar(u, 120), h('div', { class: 'grow' }, h('h1', {}, u.name), u.city && h('div', { class: 'muted' }, u.city)), actions)),
     h('div', { class: 'profile-cols' }, h('div', { class: 'col' }, about), postsBox));
   const posts = await api('GET', `/api/feed?author=${u.id}`).catch(() => []);
   postsBox.replaceChildren(...(posts.length ? posts.map(renderPost) : [h('div', { class: 'card muted' }, t('no_posts'))]));
+}
+
+// ---------- audience hint under the composer ----------
+function paintAudience() {
+  $('aud-hint').textContent = $('comp-aud').value === 'friends'
+    ? 'Visible to your family and the people you are connected with.' : 'Only people in your family tree can see this.';
+}
+$('comp-aud').onchange = paintAudience;
+
+// ---------- "Get started" checklist for new accounts ----------
+async function renderChecklist() {
+  const box = $('checklist');
+  if (localStorage.getItem('checklist-off')) return box.replaceChildren();
+  const [s, hist] = await Promise.all([api('GET', '/api/settings').catch(() => ({})), api('GET', '/api/history').catch(() => [])]);
+  const mep = people.find(p => p.id === me.personId) || {};
+  const items = [
+    { done: !!(mep.fatherId || mep.motherId), text: 'Add your parents to the tree', go: () => showView('tree') },
+    { done: !!me.avatar, text: 'Add a profile photo', go: () => openProfile(me.id) },
+    { done: !!me.invited, text: 'Invite a relative to join', go: () => showView('tree') },
+    { done: hist.length > 0, text: 'Add a school or neighborhood', go: () => showView('settings') },
+    { done: !!s.discoverable, text: 'Let old friends find you', go: () => showView('settings') },
+  ];
+  const left = items.filter(i => !i.done).length;
+  if (!left) return box.replaceChildren();
+  box.replaceChildren(h('div', { class: 'card checklist' },
+    h('div', { class: 'cl-head' }, h('b', {}, 'Get started'), h('span', { class: 'muted' }, `${items.length - left} / ${items.length}`),
+      h('button', { class: 'ghost-btn', title: 'Hide', 'aria-label': 'Hide', onclick: () => { localStorage.setItem('checklist-off', '1'); box.replaceChildren(); } }, ic('x'))),
+    h('div', { class: 'cl-bar' }, h('i', { style: `width:${Math.round((items.length - left) / items.length * 100)}%` })),
+    ...items.map(i => h('button', { class: 'cl-row' + (i.done ? ' done' : ''), disabled: i.done, onclick: i.go },
+      h('span', { class: 'cl-dot' }, i.done ? ic('check') : null), h('span', {}, i.text)))));
 }

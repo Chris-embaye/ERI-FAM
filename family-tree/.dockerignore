@@ -1,3 +1,6 @@
-data
 node_modules
+data
+backups
 test*.js
+*.log
+.git

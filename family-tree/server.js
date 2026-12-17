@@ -69,8 +69,14 @@ const publicPerson = p => ({
   id: p.id, name: p.name, gender: p.gender, birthYear: p.birthYear, deathYear: p.deathYear,
   birthPlace: p.birthPlace, notes: p.notes, fatherId: p.fatherId, motherId: p.motherId,
   birthMonth: p.birthMonth || null, birthDay: p.birthDay || null, candles: (p.candles || []).length,
-  spouseId: p.spouseId, claimed: !!p.claimedBy,
+  spouseId: p.spouseId, claimed: !!p.claimedBy, photo: personPhoto(p),
 });
+// a person's picture: one uploaded for them, else the avatar of the account that claimed them
+function personPhoto(p) {
+  if (p.photo) return '/api/avatars/' + p.photo;
+  const u = p.claimedBy && db.users.find(x => x.id === p.claimedBy);
+  return u && u.avatar ? '/api/avatars/' + u.avatar : null;
+}
 function treePeople(treeId) { return db.people.filter(p => p.treeId === treeId); }
 function findPerson(user, id) { return db.people.find(p => p.id === id && p.treeId === user.treeId); }
 
@@ -123,7 +129,8 @@ route('POST', '/api/signup', async (req, res, { body }) => {
     db.people.push({ id: personId, treeId, name, gender: clean(body.gender, 10), birthYear: yearOrNull(body.birthYear),
       deathYear: null, birthPlace: '', notes: '', fatherId: null, motherId: null, spouseId: null, claimedBy: null });
   }
-  const user = { id: uid(), email, name, pass: hashPw(password), treeId, personId, settings: DEFAULT_SETTINGS(), verified: false, avatar: null, onboarded: false, createdAt: Date.now() };
+  const user = { id: uid(), email, name, pass: hashPw(password), treeId, personId, settings: DEFAULT_SETTINGS(), verified: false, avatar: null, onboarded: false, createdAt: Date.now(),
+    lang: ['ar', 'ti'].includes(body.lang) ? body.lang : 'en', invitedAt: null };
   db.users.push(user);
   const person = db.people.find(p => p.id === personId);
   person.claimedBy = user.id;
@@ -152,11 +159,17 @@ route('POST', '/api/logout', async (req, res) => {
   send(res, 200, { ok: true });
 }, false);
 
+route('PUT', '/api/lang', async (req, res, { user, body }) => {
+  if (!['en', 'ar', 'ti'].includes(body.lang)) return send(res, 400, { error: 'Unsupported language.' });
+  user.lang = body.lang; save(); send(res, 200, { ok: true });
+});
+
 route('POST', '/api/onboarded', async (req, res, { user }) => { user.onboarded = true; save(); send(res, 200, { ok: true }); });
 
 route('GET', '/api/me', async (req, res, { user }) => {
   send(res, 200, { id: user.id, name: user.name, email: user.email, personId: user.personId, settings: user.settings,
-    verified: user.verified !== false, onboarded: user.onboarded !== false, avatar: user.avatar ? '/api/avatars/' + user.avatar : null });
+    verified: user.verified !== false, onboarded: user.onboarded !== false, avatar: user.avatar ? '/api/avatars/' + user.avatar : null,
+    cover: user.cover ? '/api/avatars/' + user.cover : null, lang: user.lang || 'en', invited: !!user.invitedAt });
 });
 
 route('GET', '/api/invite-info/:token', async (req, res, { params }) => {
@@ -246,6 +259,7 @@ route('DELETE', '/api/people/:id', async (req, res, { user, params }) => {
   if (!p) return send(res, 404, { error: 'Not found.' });
   if (p.claimedBy) return send(res, 400, { error: 'This person has an account and cannot be deleted.' });
   if (ctx.dropMemories) ctx.dropMemories(p.id);
+  if (p.photo && ctx.removeFile) ctx.removeFile(p.photo);
   db.people = db.people.filter(x => x.id !== p.id);
   db.people.forEach(x => {
     if (x.fatherId === p.id) x.fatherId = null;
@@ -265,8 +279,9 @@ route('POST', '/api/people/:id/invite', async (req, res, { user, params }) => {
   if (!token) {
     token = crypto.randomBytes(12).toString('hex');
     db.invites[token] = { personId: p.id, createdBy: user.id };
-    save();
   }
+  if (!user.invitedAt) user.invitedAt = Date.now();
+  save();
   send(res, 200, { token });
 });
 

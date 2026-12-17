@@ -77,7 +77,7 @@ function showView(v, keep) {
     loadPeople().then(() => {
       if (!wanted && innerWidth <= 720) { selectedId = null; draw(); renderPanel(); } // phones: show the whole tree first, panel on tap
       else select(wanted || (selectedId && people.find(p => p.id === selectedId) ? selectedId : me.personId));
-      fit();
+      if (wanted) focusPerson(wanted); else fit();
     });
   }
   if (v === 'discover') loadDiscover();
@@ -312,12 +312,12 @@ async function sendChat(e) {
   loadThread(); loadChats(true);
 }
 function openChatWith(user) { showView('messages'); setTimeout(() => openChat(user), 50); }
-function reportUser(user) {
+function reportUser(user, postId) {
   const reason = h('textarea', { rows: 3, placeholder: 'What happened? (needed for a report)' });
   const err = h('div', { class: 'error' });
   openModal(h('h3', {}, `Report or block ${user.name}`), reason, err,
     h('div', { class: 'acts', style: 'margin-top:10px' },
-      h('button', { onclick: async () => { if (!reason.value.trim()) { err.textContent = 'Please describe the problem.'; return; } await act(() => api('POST', '/api/report', { userId: user.id, reason: reason.value }), err); closeModal(); alert('Thanks — we will review your report.'); } }, 'Send report'),
+      h('button', { onclick: async () => { if (!reason.value.trim()) { err.textContent = 'Please describe the problem.'; return; } await act(() => api('POST', '/api/report', { userId: user.id, postId, reason: reason.value }), err); closeModal(); alert('Thanks — we will review your report.'); } }, 'Send report'),
       h('button', { onclick: async () => { await act(() => api('POST', `/api/block/${user.id}`)); closeModal(); activeChat = null; $('chat-form').classList.add('hidden'); $('chat-msgs').replaceChildren(); $('chat-head').textContent = 'Select a conversation'; loadChats(); } }, 'Block'),
       h('button', { onclick: closeModal }, t('cancel'))));
 }
@@ -325,6 +325,7 @@ function reportUser(user) {
 // ---------- settings ----------
 async function loadMe() {
   const [s, hist, blocks] = await Promise.all([api('GET', '/api/settings'), api('GET', '/api/history'), api('GET', '/api/blocks')]);
+  window.mySettings = s;
   $('s-hidebd').checked = !!s.hideBirthday; $('s-disc').checked = s.discoverable; $('s-city').value = s.city || ''; $('s-bio').value = s.bio || ''; $('s-msg').textContent = '';
   $('h-list').replaceChildren(...(hist.length ? hist.map(x => h('div', { class: 'card item' },
     h('span', { class: 'tag' }, x.kind), h('div', { class: 'grow' }, x.name, h('small', {}, [x.city, years(x.fromYear, x.toYear)].filter(Boolean).join(' · '))),
@@ -334,6 +335,16 @@ async function loadMe() {
     h('button', { class: 'ghost-btn', onclick: async () => { await act(() => api('DELETE', '/api/block/' + b.id)); loadMe(); } }, 'Unblock')))
     : [h('span', { class: 'muted' }, 'No one blocked.')]));
 }
+// what a stranger (someone outside your family) can see of you
+$('preview-me').onclick = () => {
+  const on = $('s-disc').checked;
+  openModal(h('h3', {}, 'How others see you'),
+    h('p', { class: 'muted' }, on ? 'This is everything a stranger who finds you can see.' : 'You are hidden: people outside your family cannot find you. Your family sees the profile below.'),
+    h('div', { class: 'card', style: 'flex-direction:row;align-items:center;gap:14px' }, avatar(me, 64),
+      h('div', {}, h('b', {}, me.name), $('s-city').value && h('small', { class: 'with-ic' }, ic('pin'), $('s-city').value), $('s-bio').value && h('small', {}, $('s-bio').value))),
+    h('p', { class: 'muted' }, 'Never shown to strangers: your email, birth date, family tree, posts and messages.'),
+    h('div', { class: 'acts' }, h('button', { onclick: closeModal }, 'Close')));
+};
 async function saveSettings(e) {
   e.preventDefault();
   await act(async () => {

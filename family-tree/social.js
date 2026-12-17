@@ -54,7 +54,7 @@ module.exports = function register(ctx) {
   const userById = id => db.users.find(u => u.id === id);
   const isBlocked = (a, b) => db.blocks.some(x => (x.userId === a && x.blockedId === b) || (x.userId === b && x.blockedId === a));
   const pairKey = (a, b) => [a, b].sort().join('|');
-  const publicUser = u => ({ id: u.id, name: u.name, city: settingsOf(u).city, bio: settingsOf(u).bio, avatar: u.avatar ? '/api/avatars/' + u.avatar : null });
+  const publicUser = u => ({ id: u.id, name: u.name, city: settingsOf(u).city, bio: settingsOf(u).bio, avatar: u.avatar ? '/api/avatars/' + u.avatar : null, cover: u.cover ? '/api/avatars/' + u.cover : null });
   const needBody = (res, cond, msg) => { if (!cond) { send(res, 400, { error: msg }); return false; } return true; };
 
   // ======================================================================
@@ -92,7 +92,8 @@ module.exports = function register(ctx) {
     if (R.claimedBy) [K, R] = [R, K]; // the person with an account always survives
     if (K.spouseId === R.id || R.spouseId === K.id) return { error: 'Spouses cannot be the same person.' };
     if (related(treeId, K.id, R.id)) return { error: 'One is an ancestor of the other, so they cannot be the same person.' };
-    for (const f of ['gender', 'birthYear', 'deathYear', 'birthPlace', 'fatherId', 'motherId', 'spouseId']) if (!K[f] && R[f]) K[f] = R[f];
+    for (const f of ['gender', 'birthYear', 'deathYear', 'birthPlace', 'fatherId', 'motherId', 'spouseId', 'photo']) if (!K[f] && R[f]) K[f] = R[f];
+    if (R.photo && R.photo !== K.photo) removeFile(R.photo);
     if (R.notes && R.notes !== K.notes) K.notes = clean([K.notes, R.notes].filter(Boolean).join('\n'), 1000);
     for (const p of treePeople(treeId)) {
       if (p.fatherId === R.id) p.fatherId = K.id;
@@ -515,7 +516,7 @@ module.exports = function register(ctx) {
     const t = userById(body.userId);
     const reason = clean(body.reason, 500);
     if (!t || !reason) return send(res, 400, { error: 'Choose a person and describe the problem.' });
-    db.reports.push({ id: uid(), reporterId: user.id, targetId: t.id, reason, ts: Date.now(), open: true });
+    db.reports.push({ id: uid(), reporterId: user.id, targetId: t.id, reason, postId: clean(body.postId, 40) || null, ts: Date.now(), open: true });
     save(); send(res, 200, { ok: true });
   });
   route('GET', '/api/admin/reports', async (req, res, { user }) => {

@@ -50,6 +50,8 @@
 <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4.5 6v5.5c0 4.5 3 8 7.5 9.5 4.5-1.5 7.5-5 7.5-9.5V6L12 3Z"/><path d="m9 12 2.2 2.2L15 10"/></symbol>
 <symbol id="i-share" viewBox="0 0 24 24"><circle cx="6" cy="12" r="2.3"/><circle cx="18" cy="6" r="2.3"/><circle cx="18" cy="18" r="2.3"/><path d="m8 11 8-4M8 13l8 4"/></symbol>
 <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 4 2.8 19.5h18.4L12 4Z"/><path d="M12 10v4.5M12 17v.2"/></symbol>
+<symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></symbol>
+<symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
 <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20.5s-8-4.7-8-10.5A4.5 4.5 0 0 1 12 7.5a4.5 4.5 0 0 1 8 2.5c0 5.8-8 10.5-8 10.5Z"/></symbol>
 </defs></svg>
 
@@ -132,6 +134,7 @@
       <div class="feed-grid">
         <aside class="side-left" id="feed-left"></aside>
         <section class="feed-center">
+          <div id="checklist"></div>
           <div id="composer" class="card">
             <div class="comp-top"><span id="comp-av"></span><textarea id="comp-text" rows="2" data-i18n-ph="composer_ph"></textarea></div>
             <img id="comp-preview" class="hidden" alt="">
@@ -143,6 +146,7 @@
               <span class="spacer"></span>
               <button id="comp-post" class="primary" data-i18n="post"></button>
             </div>
+            <small id="aud-hint" class="muted"></small>
           </div>
           <div id="posts"></div>
           <button id="more-posts" class="ghost-btn hidden" data-i18n="more"></button>
@@ -157,9 +161,11 @@
         <div class="toolbar">
           <button id="fit" class="ghost-btn"><svg class="i" aria-hidden="true"><use href="#i-fit"/></svg><span data-i18n="fit"></span></button>
           <button id="dl-img" class="ghost-btn"><svg class="i" aria-hidden="true"><use href="#i-download"/></svg><span data-i18n="download_img"></span></button>
+          <div class="tree-find-wrap"><input id="tree-find" type="search" data-i18n-ph="find_in_tree" autocomplete="off"><div id="tree-find-results" class="hidden"></div></div>
           <button id="print-tree" class="ghost-btn"><svg class="i" aria-hidden="true"><use href="#i-print"/></svg><span data-i18n="print"></span></button>
           <span id="count" class="muted"></span>
         </div>
+        <div id="quick" class="hidden"><button type="button" data-q="parent"><svg class="i"><use href="#i-plus"/></svg><span>Parent</span></button><button type="button" data-q="spouse"><svg class="i"><use href="#i-plus"/></svg><span>Spouse</span></button><button type="button" data-q="child"><svg class="i"><use href="#i-plus"/></svg><span>Child</span></button><button type="button" data-q="sibling"><svg class="i"><use href="#i-plus"/></svg><span>Sibling</span></button></div>
         <div id="empty" class="hidden muted">Click a person, then add relatives.</div>
       </div>
       <aside id="panel" class="hidden">
@@ -168,6 +174,7 @@
         <div id="p-meta" class="muted"></div>
         <div id="p-rel" class="rel-line hidden"></div>
         <div id="p-badge"></div>
+        <div id="p-photo" class="p-photo"></div>
         <div id="p-actions" class="acts"></div>
 
         <div class="add-row">
@@ -288,6 +295,7 @@
         <input id="s-city" placeholder="Your city (shown to people who find you)">
         <input id="s-bio" placeholder="Short line about you (optional)" maxlength="300">
         <label class="check"><input type="checkbox" id="s-hidebd"> Hide my birthday from the family birthday list</label>
+        <button type="button" id="preview-me" class="ghost-btn"><svg class="i" aria-hidden="true"><use href="#i-eye"/></svg><span>Preview how others see me</span></button>
         <button type="button" id="enable-alerts" class="ghost-btn"><svg class="i" aria-hidden="true"><use href="#i-bell"/></svg><span>Turn on alerts on this device</span></button>
         <div id="s-msg" class="muted"></div>
         <button type="submit" class="primary" data-i18n="save"></button>
