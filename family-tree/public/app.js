@@ -21,6 +21,14 @@ const h = (tag, props = {}, ...kids) => {
   }
   return n;
 };
+// line icons come from the sprite in index.html: ic('tree'), setBtn(button, 'link', 'Label')
+const SVGNS = 'http://www.w3.org/2000/svg';
+const ic = (name, cls = '') => {
+  const s = document.createElementNS(SVGNS, 'svg'), u = document.createElementNS(SVGNS, 'use');
+  s.setAttribute('class', 'i' + (cls ? ' ' + cls : '')); s.setAttribute('aria-hidden', 'true');
+  u.setAttribute('href', '#i-' + name); s.append(u); return s;
+};
+const setBtn = (btn, icon, text) => btn.replaceChildren(ic(icon), h('span', {}, text));
 const years = (a, b) => (a || b) ? `${a || '?'}–${b || 'now'}` : '';
 const when = ts => fmtDate(ts, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 const ago = ts => {
@@ -94,7 +102,7 @@ async function boot() {
   if (verifyToken) {
     const ok = await api('POST', '/api/verify', { token: verifyToken }).then(() => true, () => false);
     history.replaceState(null, '', '/');
-    sessionStorage.setItem('flash', ok ? '✅ Email verified — thank you!' : 'That verification link is invalid or expired.');
+    sessionStorage.setItem('flash', ok ? 'Email verified — thank you!' : 'That verification link is invalid or expired.');
   }
   try { me = await api('GET', '/api/me'); } catch { me = null; }
   applyI18n();
@@ -205,6 +213,7 @@ function draw() {
     const c = pos.get(p.id);
     const g = el('g', { class: 'node' + (p.gender === 'female' ? ' female' : '') + (p.id === selectedId ? ' sel' : '') + (p.id === me.personId ? ' me' : ''), transform: `translate(${c.x - NW / 2},${c.y - NH / 2})` });
     g.appendChild(el('rect', { width: NW, height: NH }));
+    g.appendChild(el('rect', { class: 'accent', x: 14, y: 0, width: NW - 28, height: 3, rx: 1.5 }));
     g.appendChild(el('text', { x: NW / 2, y: 22 }, shortName(p.name)));
     const yrs = [p.birthYear || '', p.deathYear ? '– ' + p.deathYear : ''].join(' ').trim();
     // the years are wrapped in a bidi isolate so "1925 – 2001" keeps its order inside right-to-left text
@@ -239,15 +248,15 @@ function treeSvgString() {
   let out = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="${minX} ${minY} ${W} ${H}" font-family="system-ui,Arial,sans-serif"><rect x="${minX}" y="${minY}" width="${W}" height="${H}" fill="#fff"/>`;
   for (const p of people) {
     const c = pos.get(p.id);
-    if (p.spouseId && byId.has(p.spouseId) && p.id < p.spouseId) { const s = pos.get(p.spouseId); out += `<line x1="${Math.min(c.x, s.x) + NW / 2}" x2="${Math.max(c.x, s.x) - NW / 2}" y1="${c.y}" y2="${c.y}" stroke="#e0559f" stroke-width="2"/>`; }
+    if (p.spouseId && byId.has(p.spouseId) && p.id < p.spouseId) { const s = pos.get(p.spouseId); out += `<line x1="${Math.min(c.x, s.x) + NW / 2}" x2="${Math.max(c.x, s.x) - NW / 2}" y1="${c.y}" y2="${c.y}" stroke="#B5547A" stroke-width="2"/>`; }
     const parents = [p.fatherId, p.motherId].filter(id => id && pos.has(id)).map(id => pos.get(id));
     if (parents.length) { const px = parents.reduce((a, b) => a + b.x, 0) / parents.length, py = parents[0].y + NH / 2, cy = c.y - NH / 2, my = (py + cy) / 2; out += `<path d="M${px},${py} V${my} H${c.x} V${cy}" stroke="#8a8d91" stroke-width="1.5" fill="none"/>`; }
   }
   for (const p of people) {
     const c = pos.get(p.id), yrs = [p.birthYear || '', p.deathYear ? '– ' + p.deathYear : ''].join(' ').trim();
-    out += `<rect x="${c.x - NW / 2}" y="${c.y - NH / 2}" width="${NW}" height="${NH}" rx="12" fill="#fff" stroke="${p.gender === 'female' ? '#e0559f' : '#1877f2'}" stroke-width="1.5"/>`
-      + `<text x="${c.x}" y="${c.y - 4}" text-anchor="middle" font-size="13" fill="#050505">${esc(shortName(p.name))}</text>`
-      + `<text x="${c.x}" y="${c.y + 14}" text-anchor="middle" font-size="11" fill="#65676b">${esc(yrs)}</text>`;
+    out += `<rect x="${c.x - NW / 2}" y="${c.y - NH / 2}" width="${NW}" height="${NH}" rx="10" fill="#fff" stroke="${p.gender === 'female' ? '#B5547A' : '#0B6E5B'}" stroke-width="1.5"/>`
+      + `<text x="${c.x}" y="${c.y - 4}" text-anchor="middle" font-size="13" fill="#0F1F2E">${esc(shortName(p.name))}</text>`
+      + `<text x="${c.x}" y="${c.y + 14}" text-anchor="middle" font-size="11" fill="#5B6B7B">${esc(yrs)}</text>`;
   }
   return out + `<text x="${minX + W - 12}" y="${minY + H - 10}" text-anchor="end" font-size="10" fill="#8a8d91">Eri-Fam family tree</text></svg>`;
 }
@@ -327,7 +336,7 @@ function renderPanel() {
   if (!readOnly) $('pf-error').textContent = '';
   $('invite-box').classList.toggle('hidden', p.claimed || adding);
   $('invite-link').classList.add('hidden'); $('share-row').classList.add('hidden');
-  $('invite-btn').textContent = '🔗 Invite to join the tree';
+  setBtn($('invite-btn'), 'link', 'Invite to join the tree');
   $('delete-btn').classList.toggle('hidden', p.claimed || adding);
   if (adding) $('pf-name').focus();
   if (window.renderMemories) renderMemories(p, adding);
@@ -361,7 +370,7 @@ $('invite-btn').onclick = async () => {
     const { token } = await api('POST', `/api/people/${selectedId}/invite`);
     const link = `${location.origin}/join/${token}`;
     const inp = $('invite-link'); inp.value = link; inp.classList.remove('hidden');
-    try { await navigator.clipboard.writeText(link); $('invite-btn').textContent = '✅ Link copied'; } catch { inp.select(); }
+    try { await navigator.clipboard.writeText(link); setBtn($('invite-btn'), 'check', 'Link copied'); } catch { inp.select(); }
     const p = people.find(x => x.id === selectedId), msg = inviteMessage(p, link);
     $('share-row').classList.remove('hidden');
     $('wa-btn').onclick = () => window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank', 'noopener');

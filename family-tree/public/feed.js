@@ -7,31 +7,31 @@ let feedPhoto = null, feedOldest = null;
 function renderSides() {
   const L = $('feed-left'); L.replaceChildren(
     h('button', { class: 'short', onclick: () => openProfile(me.id) }, avatar(me, 36), me.name),
-    h('button', { class: 'short', onclick: () => showView('tree') }, h('span', { class: 'ic' }, '🌳'), t('nav_tree')),
-    h('button', { class: 'short', onclick: () => showView('discover') }, h('span', { class: 'ic' }, '👥'), t('nav_find')),
-    h('button', { class: 'short', onclick: () => showView('events') }, h('span', { class: 'ic' }, '📅'), 'Family events'),
-    h('button', { class: 'short', onclick: () => showView('messages') }, h('span', { class: 'ic' }, '💬'), t('nav_messages')),
-    h('button', { class: 'short', onclick: () => showView('settings') }, h('span', { class: 'ic' }, '⚙️'), t('settings')));
+    h('button', { class: 'short', onclick: () => showView('tree') }, h('span', { class: 'ic' }, ic('tree')), t('nav_tree')),
+    h('button', { class: 'short', onclick: () => showView('discover') }, h('span', { class: 'ic' }, ic('users')), t('nav_find')),
+    h('button', { class: 'short', onclick: () => showView('events') }, h('span', { class: 'ic' }, ic('calendar')), 'Family events'),
+    h('button', { class: 'short', onclick: () => showView('messages') }, h('span', { class: 'ic' }, ic('chat')), t('nav_messages')),
+    h('button', { class: 'short', onclick: () => showView('settings') }, h('span', { class: 'ic' }, ic('settings')), t('settings')));
   const R = $('feed-right');
   Promise.all([api('GET', '/api/suggestions').catch(() => []), api('GET', '/api/tree-matches').catch(() => []), api('GET', '/api/chats').catch(() => []),
     api('GET', '/api/birthdays').catch(() => []), api('GET', '/api/events').catch(() => []), api('GET', '/api/on-this-day').catch(() => [])])
     .then(([sug, trees, chats, bdays, events, otd]) => {
     const cards = [];
-    if (bdays.length) cards.push(h('div', { class: 'card' }, h('b', {}, '🎂 Birthdays'),
+    if (bdays.length) cards.push(h('div', { class: 'card' }, h('b', { class: 'card-title' }, ic('gift'), 'Birthdays'),
       ...bdays.slice(0, 5).map(b => h('div', { class: 'mini' }, h('span', {}, b.name + (b.turning ? ` (${b.turning})` : '')),
-        h('span', { class: 'when' }, b.inDays === 0 ? 'Today! 🎉' : b.inDays === 1 ? 'Tomorrow' : `in ${b.inDays} days`)))));
+        h('span', { class: 'when' }, b.inDays === 0 ? 'Today!' : b.inDays === 1 ? 'Tomorrow' : `in ${b.inDays} days`)))));
     const upcoming = events.filter(e => !e.past).slice(0, 3);
-    cards.push(h('div', { class: 'card' }, h('b', {}, '📅 Family events'),
+    cards.push(h('div', { class: 'card' }, h('b', { class: 'card-title' }, ic('calendar'), 'Family events'),
       ...(upcoming.length ? upcoming.map(e => h('div', { class: 'mini', style: 'cursor:pointer', onclick: () => showView('events') }, h('span', {}, e.title), h('span', { class: 'when' }, e.date))) : [h('span', { class: 'muted' }, 'Nothing planned yet.')]),
       h('button', { class: 'ghost-btn', onclick: () => showView('events') }, upcoming.length ? 'See all' : 'Plan an event')));
-    if (otd.length) cards.push(h('div', { class: 'card' }, h('b', {}, '🕰 On this day'),
+    if (otd.length) cards.push(h('div', { class: 'card' }, h('b', { class: 'card-title' }, ic('clock'), 'On this day'),
       ...otd.map(o => h('div', {}, h('small', { class: 'muted' }, `${o.yearsAgo} year${o.yearsAgo === 1 ? '' : 's'} ago · ${o.who}`), o.text && h('div', {}, o.text.slice(0, 140)), o.photo && h('img', { class: 'light-img', src: o.photo, alt: '' })))));
     const unclaimed = people.filter(p => !p.claimed && !p.deathYear).slice(0, 4);
-    if (unclaimed.length) cards.push(h('div', { class: 'card' }, h('b', {}, '💌 Invite your relatives'), h('small', { class: 'muted' }, 'Send a link so they can join the tree.'),
-      ...unclaimed.map(p => h('div', { class: 'mini' }, h('span', {}, p.name), h('button', { class: 'wa ghost-btn', style: 'margin-inline-start:auto;background:#25d366;color:#04361a', onclick: async () => {
+    if (unclaimed.length) cards.push(h('div', { class: 'card' }, h('b', { class: 'card-title' }, ic('mail'), 'Invite your relatives'), h('small', { class: 'muted' }, 'Send a link so they can join the tree.'),
+      ...unclaimed.map(p => h('div', { class: 'mini' }, h('span', {}, p.name), h('button', { class: 'wa ghost-btn sm', style: 'margin-inline-start:auto', onclick: async () => {
         const r = await act(() => api('POST', `/api/people/${p.id}/invite`)); if (!r) return;
         window.open('https://wa.me/?text=' + encodeURIComponent(inviteMessage(p, `${location.origin}/join/${r.token}`)), '_blank', 'noopener');
-      } }, 'WhatsApp')))));
+      } }, ic('whatsapp'), h('span', {}, 'WhatsApp'))))));
     if (sug.length) cards.push(h('div', { class: 'card' }, h('b', {}, t('suggestions')),
       ...sug.slice(0, 4).map(s => h('div', { class: 'card item', style: 'box-shadow:none;padding:6px 0;margin:0' }, userLine(s.user), connectBox(s.user, s.kind === 'school' ? 'classmate' : 'neighbor', s.connection)))));
     if (trees.length) cards.push(h('div', { class: 'card' }, h('b', {}, t('relatives')),
@@ -84,9 +84,9 @@ function renderPost(p) {
   const stats = h('span', {});
   const cmtBox = h('div', { class: 'comments' });
   const paint = () => {
-    likeBtn.textContent = '👍 ' + (p.liked ? t('liked') : t('like'));
+    likeBtn.replaceChildren(ic('like'), h('span', {}, p.liked ? t('liked') : t('like')));
     likeBtn.className = p.liked ? 'on' : '';
-    stats.textContent = p.likes ? `👍 ${p.likes}` : '';
+    stats.replaceChildren(...(p.likes ? [ic('like', 'sm'), ' ' + p.likes] : []));
     cmtCount.textContent = p.commentCount ? `${p.commentCount} comment${p.commentCount === 1 ? '' : 's'}` : '';
   };
   const cmtCount = h('span', {});
@@ -103,12 +103,12 @@ function renderPost(p) {
 
   root.append(
     h('div', { class: 'post-head' }, h('span', { style: 'cursor:pointer', onclick: () => openProfile(p.author.id) }, avatar(p.author, 40)),
-      h('div', { class: 'grow' }, h('b', { onclick: () => openProfile(p.author.id) }, p.author.name), h('small', { style: 'display:block' }, `${ago(p.ts)} · ${p.audience === 'friends' ? '👥' : '👪'}`)),
-      p.mine && h('button', { class: 'ghost-btn', onclick: async () => { if (confirm('Delete this post?')) { await act(() => api('DELETE', '/api/posts/' + p.id)); root.remove(); } } }, '✕')),
+      h('div', { class: 'grow' }, h('b', { onclick: () => openProfile(p.author.id) }, p.author.name), h('small', { style: 'display:block' }, `${ago(p.ts)} · ${p.audience === 'friends' ? t('aud_friends') : t('aud_family')}`)),
+      p.mine && h('button', { class: 'ghost-btn', onclick: async () => { if (confirm('Delete this post?')) { await act(() => api('DELETE', '/api/posts/' + p.id)); root.remove(); } } }, ic('x'))),
     p.text && h('div', { class: 'post-text', dir: 'auto' }, p.text),
     p.photo ? h('img', { class: 'post-photo', src: p.photo, alt: 'Post photo', loading: 'lazy' }) : '',
     h('div', { class: 'post-stats' }, stats, cmtCount),
-    h('div', { class: 'post-actions' }, likeBtn, h('button', { onclick: () => input.focus() }, '💬 ' + t('comment'))),
+    h('div', { class: 'post-actions' }, likeBtn, h('button', { onclick: () => input.focus() }, ic('chat'), h('span', {}, t('comment')))),
     cmtBox, h('div', { class: 'comments' }, form));
   likeBtn.onclick = async () => {
     const r = await act(() => api('POST', `/api/posts/${p.id}/like`));
@@ -136,19 +136,19 @@ async function openProfile(userId) {
       const ok = await act(() => api('PUT', '/api/avatar', { photo }));
       if (ok) { me.avatar = ok.avatar; renderChrome(); openProfile(me.id); }
     };
-    actions.append(h('button', { onclick: () => f.click() }, '📷 ' + t('edit_photo')), f, h('button', { onclick: () => showView('settings') }, t('settings')));
+    actions.append(h('button', { onclick: () => f.click() }, ic('image'), h('span', {}, t('edit_photo'))), f, h('button', { onclick: () => showView('settings') }, t('settings')));
   } else {
-    if (r.canMessage) actions.append(h('button', { onclick: () => openChatWith(u) }, '💬 ' + t('message')));
-    if (r.connection && r.connection.status === 'connected') actions.append(h('span', { class: 'tag' }, '✓ ' + (r.connection.kind || 'Connected')));
+    if (r.canMessage) actions.append(h('button', { onclick: () => openChatWith(u) }, ic('chat'), h('span', {}, t('message'))));
+    if (r.connection && r.connection.status === 'connected') actions.append(h('span', { class: 'tag ok' }, ic('check'), r.connection.kind || 'Connected'));
     else if (r.relation !== 'family') actions.append(connectBox(u, 'friend', r.connection));
     actions.append(h('button', { onclick: () => reportUser(u) }, 'Report / block'));
   }
   const about = h('div', { class: 'card' }, h('b', {}, t('about')),
-    u.bio && h('div', {}, u.bio), u.city && h('div', {}, '📍 ' + u.city),
-    r.relation !== 'self' && h('div', {}, h('span', { class: 'pill' }, r.relation === 'family' ? '👪 Family' : r.relation === 'connected' ? '👥 Connected' : 'Eri-Fam member')),
+    u.bio && h('div', {}, u.bio), u.city && h('div', { class: 'with-ic' }, ic('pin'), u.city),
+    r.relation !== 'self' && h('div', {}, h('span', { class: 'pill' }, r.relation === 'family' ? 'Family' : r.relation === 'connected' ? 'Connected' : 'Eri-Fam member')),
     r.treePeople ? h('div', { class: 'muted' }, `${r.treePeople} people in the family tree`) : null,
-    r.mutual.length ? h('div', {}, h('b', { class: 'muted' }, 'You both: '), r.mutual.map(m => `${m.kind === 'school' ? '🎒' : '🏘️'} ${m.name}`).join(' · ')) : null,
-    ...r.history.map(x => h('div', { class: 'muted' }, `${x.kind === 'school' ? '🎒' : '🏘️'} ${x.name}${x.city ? ', ' + x.city : ''} ${years(x.fromYear, x.toYear)}`)));
+    r.mutual.length ? h('div', {}, h('b', { class: 'muted' }, 'You both: '), r.mutual.map(m => m.name).join(' · ')) : null,
+    ...r.history.map(x => h('div', { class: 'muted with-ic' }, ic(x.kind === 'school' ? 'school' : 'building'), `${x.name}${x.city ? ', ' + x.city : ''} ${years(x.fromYear, x.toYear)}`)));
   const postsBox = h('div', { class: 'col' });
   body.replaceChildren(
     h('div', { class: 'profile-wrap' },

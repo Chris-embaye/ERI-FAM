@@ -55,12 +55,13 @@ function initExtras() {
 function setTheme(dark) {
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
   localStorage.setItem('theme', dark ? 'dark' : 'light');
-  $('theme-toggle').textContent = (dark ? '☀️ ' : '🌙 ') + t('dark');
+  paintTheme(dark);
 }
+function paintTheme(dark) { $('theme-toggle').replaceChildren(ic(dark ? 'sun' : 'moon'), h('span', {}, t('dark'))); }
 function renderChrome() { // pieces that depend on who I am
   $('menu-btn').replaceChildren(avatar(me, 40));
   $('m-profile').replaceChildren(avatar(me, 36), h('span', {}, me.name));
-  $('theme-toggle').textContent = (document.documentElement.dataset.theme === 'dark' ? '☀️ ' : '🌙 ') + t('dark');
+  paintTheme(document.documentElement.dataset.theme === 'dark');
   $('verify-bar').classList.toggle('hidden', me.verified !== false);
 }
 function refreshAll() { renderChrome(); applyI18n(); showView(curView, true); }
@@ -94,7 +95,7 @@ async function refreshSummary() {
     const set = (id, n) => { const b = $(id); b.textContent = n; b.classList.toggle('hidden', !n); };
     set('b-messages', s.messages); set('b-alerts', s.requests + s.notifications);
     $('dup-bar').classList.toggle('hidden', !s.duplicates || curView !== 'tree');
-    $('dup-text').textContent = `⚠ ${s.duplicates} possible duplicate${s.duplicates === 1 ? '' : 's'} in your tree`;
+    $('dup-text').textContent = `${s.duplicates} possible duplicate${s.duplicates === 1 ? '' : 's'} in your tree`;
     return s;
   } catch (e) { if (e.status === 401) location.reload(); }
 }
@@ -168,7 +169,7 @@ async function renderMemories(p, adding) {
   $('mem-box').classList.toggle('hidden', !!adding);
   const acts = $('p-actions'); acts.replaceChildren();
   if (adding) return;
-  if (p.deathYear) acts.append(h('button', { onclick: () => openMemorial(p.id) }, '🕯 Memorial page'));
+  if (p.deathYear) acts.append(h('button', { onclick: () => openMemorial(p.id) }, ic('candle'), 'Memorial page'));
   const id = p.id;
   api('GET', `/api/people/${id}/photos`).then(ph => {
     if (selectedId !== id) return;
@@ -206,7 +207,7 @@ async function submitMemory(e) {
 
 // ---------- discover ----------
 function connectBox(user, defaultKind, st) {
-  if (st && st.status === 'connected') return h('span', { class: 'tag' }, '✓ Connected');
+  if (st && st.status === 'connected') return h('span', { class: 'tag ok' }, ic('check'), 'Connected');
   if (st && st.status === 'sent') return h('span', { class: 'tag' }, 'Request sent');
   if (st && st.status === 'received') return h('span', { class: 'tag' }, 'Reply in Alerts');
   const kind = h('select', {}, ...['friend', 'classmate', 'neighbor', 'other'].map(k => h('option', { value: k, selected: k === defaultKind ? '' : false }, k)));
@@ -219,7 +220,7 @@ function connectBox(user, defaultKind, st) {
   return h('div', { class: 'acts' }, kind, btn);
 }
 const userLine = u => h('div', { class: 'grow', style: 'display:flex;gap:10px;align-items:center;cursor:pointer', onclick: () => openProfile(u.id) },
-  avatar(u, 44), h('div', {}, h('b', {}, u.name), u.city && h('small', {}, '📍 ' + u.city), u.bio && h('small', {}, u.bio)));
+  avatar(u, 44), h('div', {}, h('b', {}, u.name), u.city && h('small', { class: 'with-ic' }, ic('pin'), u.city), u.bio && h('small', {}, u.bio)));
 
 async function runSearch() {
   $('d-error').textContent = '';
@@ -280,7 +281,7 @@ async function loadChats(keep) {
   $('chat-list').replaceChildren(...(chats.length ? chats.map(c => h('div', { class: 'chat-row' + (c.user.id === activeChat ? ' sel' : ''), onclick: () => openChat(c.user) },
     avatar(c.user, 44),
     h('div', { class: 'grow' }, h('b', {}, c.user.name, c.unread ? h('i', { class: 'badge-n', style: 'position:static' }, c.unread) : h('span', { class: 'tag' }, c.relation || 'friend')),
-      h('small', {}, c.last ? (c.last.mine ? 'You: ' : '') + c.last.text : 'Say hello 👋'))))
+      h('small', {}, c.last ? (c.last.mine ? 'You: ' : '') + c.last.text : 'Say hello'))))
     : [h('p', { class: 'muted', style: 'padding:14px' }, 'No conversations yet. You can chat with family who joined your tree and with people you connect with.')]));
   if (!keep && !activeChat) $('chat-head').textContent = 'Select a conversation';
 }
@@ -337,7 +338,7 @@ async function saveSettings(e) {
   e.preventDefault();
   await act(async () => {
     await api('PUT', '/api/settings', { discoverable: $('s-disc').checked, city: $('s-city').value, bio: $('s-bio').value, hideBirthday: $('s-hidebd').checked });
-    $('s-msg').textContent = '✓ Saved';
+    $('s-msg').textContent = 'Saved';
   }, $('s-msg'));
 }
 async function addHistory(e) {
@@ -371,7 +372,7 @@ function startOnboarding() {
   steps.push({ title: 'Where did you grow up?', body: [h('p', { class: 'muted' }, 'This helps old classmates and neighbors find you. You can add more later in Settings.'), fields.school, fields.city, h('div', { class: 'row' }, fields.from, fields.to)],
     run: async () => { if (fields.school.value.trim()) await api('POST', '/api/history', { kind: 'school', name: fields.school.value, city: fields.city.value, fromYear: fields.from.value, toYear: fields.to.value }); } });
   steps.push({ title: 'Let people find you?', body: [h('p', { class: 'muted' }, 'You are hidden by default. If you switch this on, people searching your school or neighborhood can see your name and city — nothing else.'),
-    h('label', { class: 'check' }, fields.disc, 'Let people find me'), me.verified === false ? h('p', { class: 'muted' }, '⚠ Verify your email first (check your inbox) — then you can switch this on in Settings.') : null],
+    h('label', { class: 'check' }, fields.disc, 'Let people find me'), me.verified === false ? h('p', { class: 'muted' }, 'Verify your email first (check your inbox) — then you can switch this on in Settings.') : null],
     run: async () => { if (fields.disc.checked && me.verified !== false) await api('PUT', '/api/settings', { discoverable: true }); } });
   let i = 0;
   const render = () => {
@@ -421,9 +422,9 @@ async function enableAlerts() {
     let sub = await reg.pushManager.getSubscription();
     if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uToBytes((await api('GET', '/api/push/key')).key) });
     await api('POST', '/api/push/subscribe', sub.toJSON());
-    $('s-msg').textContent = '✓ Alerts are on. You will get messages and updates even when Eri-Fam is closed.';
+    $('s-msg').textContent = 'Alerts are on. You will get messages and updates even when Eri-Fam is closed.';
   } catch {
-    $('s-msg').textContent = '✓ Alerts are on while Eri-Fam is open in the background. (This browser can’t receive alerts when fully closed.)';
+    $('s-msg').textContent = 'Alerts are on while Eri-Fam is open in the background. (This browser can’t receive alerts when fully closed.)';
   }
 }
 async function dropPush() {
@@ -455,12 +456,12 @@ function renderEvent(e) {
     rsvp.replaceChildren(...['yes', 'maybe', 'no'].map(s => h('button', { style: e.rsvp === s ? 'background:var(--pri);color:#fff' : '', onclick: async () => {
       const r = await act(() => api('POST', `/api/events/${e.id}/rsvp`, { status: e.rsvp === s ? 'none' : s }));
       if (r) { Object.assign(e, r); paint(); who.textContent = whoText(); }
-    } }, { yes: '✓ Going', maybe: '? Maybe', no: '✕ Can’t go' }[s])));
+    } }, { yes: 'Going', maybe: 'Maybe', no: 'Can’t go' }[s])));
   };
   const whoText = () => `${e.going.length} going${e.maybe.length ? ` · ${e.maybe.length} maybe` : ''}${e.going.length ? ' — ' + e.going.slice(0, 6).join(', ') : ''}`;
   const who = h('small', {}, whoText());
   card.append(eventDateBox(e.date), h('div', { class: 'grow' },
-    h('b', {}, e.title), h('small', {}, [e.time, e.place && '📍 ' + e.place].filter(Boolean).join(' · ') || ' '),
+    h('b', {}, e.title), h('small', {}, [e.time, e.place].filter(Boolean).join(' · ') || ' '),
     e.description && h('div', {}, e.description), who, h('small', {}, `Created by ${e.author.name}`), rsvp,
     e.mine && h('button', { class: 'ghost-btn', style: 'align-self:flex-start;margin-top:6px', onclick: async () => { if (confirm('Delete this event?')) { await act(() => api('DELETE', '/api/events/' + e.id)); card.remove(); } } }, t('delete'))));
   paint();
@@ -482,7 +483,7 @@ async function openMemorial(personId) {
   const p = r.person;
   const candle = h('button', { class: 'primary candle-btn' + (r.candled ? ' on' : '') }, '');
   const count = h('div', { class: 'muted' });
-  const paint = () => { candle.textContent = r.candled ? '🕯 You lit a candle' : '🕯 Light a candle'; candle.classList.toggle('on', r.candled); count.textContent = `${r.candles} candle${r.candles === 1 ? '' : 's'} lit`; };
+  const paint = () => { candle.replaceChildren(ic('candle'), h('span', {}, r.candled ? 'You lit a candle' : 'Light a candle')); candle.classList.toggle('on', r.candled); count.textContent = `${r.candles} candle${r.candles === 1 ? '' : 's'} lit`; };
   candle.onclick = async () => { const c = await act(() => api('POST', `/api/people/${p.id}/candle`)); if (c) { r.candles = c.candles; r.candled = c.candled; paint(); } };
   const memForm = h('form', { class: 'card', onsubmit: async ev => {
     ev.preventDefault();
@@ -495,7 +496,7 @@ async function openMemorial(personId) {
   const err = h('div', { class: 'error' });
   memForm.append(txt, file, err, h('button', { class: 'primary' }, 'Add tribute'));
   body.replaceChildren(
-    h('div', { class: 'card memorial' }, h('div', { class: 'flame' }, '🕯'), h('h1', {}, p.name),
+    h('div', { class: 'card memorial' }, h('div', { class: 'flame' }, ic('candle')), h('h1', {}, p.name),
       h('div', { class: 'years' }, `${p.birthYear || '?'} – ${p.deathYear}`), p.birthPlace && h('div', { class: 'muted' }, p.birthPlace),
       p.notes && h('p', {}, p.notes), h('div', {}, candle), count),
     h('h3', {}, 'Tributes & memories'), memForm,
