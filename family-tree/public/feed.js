@@ -11,6 +11,7 @@ function renderSides() {
     h('button', { class: 'short', onclick: () => showView('discover') }, h('span', { class: 'ic' }, ic('users')), t('nav_find')),
     h('button', { class: 'short', onclick: () => showView('groups') }, h('span', { class: 'ic' }, ic('users')), 'Groups'),
     h('button', { class: 'short', onclick: () => showView('explore') }, h('span', { class: 'ic' }, ic('globe')), 'Explore'),
+    h('button', { class: 'short', onclick: () => showView('missing') }, h('span', { class: 'ic' }, ic('search')), 'Missing people'),
     h('button', { class: 'short', onclick: () => showView('events') }, h('span', { class: 'ic' }, ic('calendar')), 'Family events'),
     h('button', { class: 'short', onclick: () => openSaved() }, h('span', { class: 'ic' }, ic('bookmark')), 'Saved posts'),
     h('button', { class: 'short', onclick: () => showView('messages') }, h('span', { class: 'ic' }, ic('chat')), t('nav_messages')),

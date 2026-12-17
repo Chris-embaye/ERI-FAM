@@ -70,6 +70,7 @@ module.exports = function register(ctx) {
       for (let j = i + 1; j < people.length; j++) {
         const a = people[i], b = people[j];
         if (a.claimedBy && b.claimedBy) continue;
+        if (a.status === 'unknown' || b.status === 'unknown') continue;   // placeholders are not duplicates of each other
         if (a.spouseId === b.id) continue;
         if (db.dismissed.includes(pairKey(a.id, b.id))) continue;
         const ns = nameSim(a.name, b.name);

@@ -122,6 +122,7 @@
           <select class="lang-select" id="lang-sel"><option value="en">English</option><option value="ti">ትግርኛ</option><option value="ar">العربية</option></select></label>
         <button id="m-events" class="menu-row"><svg class="i" aria-hidden="true"><use href="#i-calendar"/></svg><span>Family events</span></button>
         <button id="m-groups" class="menu-row"><svg class="i" aria-hidden="true"><use href="#i-users"/></svg><span>Groups</span></button>
+        <button id="m-missing" class="menu-row"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg><span>Missing people</span></button>
         <button id="m-explore" class="menu-row"><svg class="i" aria-hidden="true"><use href="#i-globe"/></svg><span>Explore</span></button>
         <button id="m-admin" class="menu-row hidden"><svg class="i" aria-hidden="true"><use href="#i-flag"/></svg><span>Moderation</span></button>
         <button id="theme-toggle" class="menu-row"></button>
@@ -172,6 +173,7 @@
         <h2 id="p-title"></h2>
         <div id="p-meta" class="muted"></div>
         <div id="p-rel" class="rel-line hidden"></div>
+        <div id="p-missing" class="hidden"></div>
         <div id="p-compare" class="compare hidden"></div>
         <div id="p-badge"></div>
         <div id="p-photo" class="p-photo"></div>
@@ -190,6 +192,8 @@
         <form id="person-form">
           <label id="form-title">Edit details</label>
           <input id="pf-name" placeholder="Full name" required>
+          <select id="pf-status" aria-label="About this person"><option value="known">I know this person</option><option value="unknown">I don't know their name yet</option><option value="missing">We lost contact (missing)</option></select>
+          <div id="pf-missing" class="row hidden"><input id="pf-lastplace" placeholder="Last seen (city or village)" maxlength="120" autocomplete="off"><input id="pf-lastyear" type="number" placeholder="Year last heard from"></div>
           <div class="row">
             <select id="pf-gender"><option value="">Gender</option><option value="male">Male</option><option value="female">Female</option></select>
             <input id="pf-birth" type="number" placeholder="Born">
@@ -288,6 +292,7 @@
       <input id="group-q" type="search" placeholder="Search groups…" maxlength="60"><div id="groups-body"></div></div>
     <div class="page view hidden" id="view-group"><div id="group-body"></div></div>
     <div class="page view hidden" id="view-explore"><div id="explore-body"></div></div>
+    <div class="page view hidden" id="view-missing"><div id="missing-body"></div></div>
     <div class="page view hidden" id="view-admin"><h2>Moderation</h2><div id="admin-body"></div></div>
     <div class="page view hidden" id="view-memorial"><div id="memorial-body"></div></div>
 
@@ -349,6 +354,7 @@
 <script src="/v4.js"></script>
 <script src="/v6.js"></script>
 <script src="/v7.js"></script>
+<script src="/v8.js"></script>
 <script src="/social.js"></script>
 </body>
 </html>

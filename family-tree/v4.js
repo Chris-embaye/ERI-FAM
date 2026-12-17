@@ -258,7 +258,9 @@ module.exports = function register(ctx) {
       counts: { users: db.users.length, posts: db.posts.length, openReports: db.reports.filter(r => r.open).length },
       reports: db.reports.filter(r => r.open).sort((a, b) => b.ts - a.ts).map(r => {
         const post = r.postId && db.posts.find(p => p.id === r.postId);
-        return { id: r.id, ts: r.ts, reason: r.reason, reporter: who(r.reporterId), target: who(r.targetId), post: post ? { id: post.id, text: String(post.text || '').slice(0, 300), hasPhoto: !!post.photo } : null };
+        const mn = r.missingId && db.missing.find(m => m.id === r.missingId);
+        return { id: r.id, ts: r.ts, reason: r.reason, reporter: who(r.reporterId), target: who(r.targetId), post: post ? { id: post.id, text: String(post.text || '').slice(0, 300), hasPhoto: !!post.photo } : null,
+          missing: mn ? { id: mn.id, name: mn.name, place: mn.lastSeenPlace, text: String(mn.description || '').slice(0, 300), hasPhoto: !!mn.photo } : null };
       }),
       suspended: db.users.filter(u => u.suspended).map(u => ({ id: u.id, name: u.name, email: u.email })),
     });
@@ -271,6 +273,9 @@ module.exports = function register(ctx) {
     if (action === 'delete-post') {
       const post = r.postId && db.posts.find(p => p.id === r.postId);
       if (post) { ctx.removePostMedia ? ctx.removePostMedia(post) : ctx.removeFile(post.photo); db.posts = db.posts.filter(p => p !== post); }
+    } else if (action === 'delete-missing') {
+      const mn = r.missingId && db.missing.find(m => m.id === r.missingId);
+      if (mn && ctx.removeMissing) ctx.removeMissing(mn);
     } else if (action === 'suspend') {
       const t = userById(r.targetId);
       if (t && ctx.isAdmin(t)) return send(res, 400, { error: 'You cannot suspend an administrator.' });

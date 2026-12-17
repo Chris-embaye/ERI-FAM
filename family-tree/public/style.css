@@ -631,3 +631,36 @@ html.reduce-motion *,html.reduce-motion *::before,html.reduce-motion *::after{an
 .group-head .grow{flex:1 1 220px;min-width:0}
 .group-head .acts{flex-wrap:wrap}
 @media (max-width:700px){.group-head{align-items:flex-start}.group-head .g-ic.big{width:56px;height:56px}}
+
+/* missing people */
+.node.unknown rect:not(.accent){stroke-dasharray:5 4;fill:var(--input)}
+.node.unknown rect.accent{fill:var(--mut)}
+.node.missing rect:not(.accent){stroke:var(--gold,#c9962b);stroke-width:2;stroke-dasharray:2 3}
+.node.missing rect.accent{fill:var(--gold,#c9962b)}
+.miss-banner{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 12px;border:1px solid var(--gold,#c9962b);border-radius:var(--r-sm);background:color-mix(in srgb,var(--gold,#c9962b) 12%,var(--card));margin:8px 0}
+.miss-banner.unknown{border-color:var(--line);background:var(--input)}
+.miss-banner .i{flex:none}
+.miss-banner .acts{width:100%}
+#pf-missing input{flex:1;min-width:0}
+.miss-head{display:flex;flex-direction:row;gap:16px;align-items:center;flex-wrap:wrap}
+.miss-head .grow{flex:1 1 260px;min-width:0}
+.miss-head h2{margin:0 0 4px}
+.miss-filters{display:flex;gap:8px;margin:10px 0}
+.miss-filters input[type=search]{flex:1;min-width:0}
+.miss-list{display:grid;gap:10px}
+.miss-card{display:flex;flex-direction:row;gap:14px;align-items:flex-start}
+.miss-card.done{opacity:.92}
+.miss-photo{width:96px;height:96px;object-fit:cover;border-radius:12px;flex:none;background:var(--input);cursor:pointer}
+.miss-photo.ph{display:grid;place-items:center;cursor:default}
+.miss-title{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.miss-title h3{margin:0}
+.tag.ok{background:color-mix(in srgb,var(--pri) 16%,transparent);color:var(--pri)}
+.miss-facts{display:grid;gap:3px;margin:6px 0;font-size:.9rem;color:var(--mut)}
+.miss-desc{margin:6px 0;overflow-wrap:anywhere;white-space:pre-wrap}
+.miss-note{display:flex;gap:6px;align-items:center;color:var(--pri);font-weight:600;margin:6px 0}
+.miss-about{border:1px solid var(--gold,#c9962b);margin-bottom:10px}
+.miss-about .miss-card{box-shadow:none;border:1px solid var(--line);margin:8px 0}
+.tips{display:grid;gap:10px;max-height:60vh;overflow-y:auto}
+.tip .msg{margin:4px 0;max-width:90%}
+.tip .msg.mine{margin-inline-start:auto}
+@media (max-width:600px){.miss-card{flex-direction:column;align-items:stretch}.miss-photo{width:100%;height:180px}.miss-photo.ph{width:96px;height:96px}.miss-head .g-ic.big{display:none}}

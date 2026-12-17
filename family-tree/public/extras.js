@@ -3,7 +3,7 @@
 // Relies on globals from app.js (h, api, act, $, me, people, selectedId, select, loadPeople, renderPanel, fit, avatar, ...).
 
 let curView = 'feed', activeChat = null, pollTimer = null, pendingSelect = null;
-const VIEWS = ['feed', 'tree', 'discover', 'messages', 'alerts', 'profile', 'settings', 'events', 'memorial', 'admin', 'groups', 'group', 'explore'];
+const VIEWS = ['feed', 'tree', 'discover', 'messages', 'alerts', 'profile', 'settings', 'events', 'memorial', 'admin', 'groups', 'group', 'explore', 'missing'];
 
 function initExtras() {
   if (!initExtras.done) {

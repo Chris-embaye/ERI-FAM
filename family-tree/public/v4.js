@@ -85,9 +85,11 @@ async function loadAdmin() {
       h('div', {}, h('b', {}, r.target.name), h('small', { class: 'muted' }, ` · ${r.target.email} · reported by ${r.reporter.name} · ${when(r.ts)}`), r.target.suspended && h('span', { class: 'tag' }, 'Suspended')),
       h('p', {}, `“${r.reason}”`),
       r.post && h('blockquote', { class: 'rep-post' }, r.post.text || '(photo only)'),
+      r.missing && h('blockquote', { class: 'rep-post' }, `Missing-person notice: ${r.missing.name} · last seen ${r.missing.place}${r.missing.text ? ' — ' + r.missing.text : ''}`),
       h('div', { class: 'acts' },
         h('button', { onclick: () => resolve(r.id, 'dismiss') }, 'Dismiss'),
         r.post && h('button', { onclick: () => resolve(r.id, 'delete-post') }, 'Delete post'),
+        r.missing && h('button', { onclick: () => resolve(r.id, 'delete-missing') }, 'Remove notice'),
         h('button', { class: 'danger', onclick: () => resolve(r.id, 'suspend') }, 'Suspend account'))))
       : [h('p', { class: 'muted' }, 'No open reports. 🎉'.replace(' 🎉', ''))]),
     h('h3', {}, 'Suspended accounts'),

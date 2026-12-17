@@ -66,11 +66,20 @@ const yearOrNull = v => {
   const n = parseInt(v, 10);
   return Number.isFinite(n) && n > 0 && n < 3000 ? n : null;
 };
+const PERSON_STATUS = ['known', 'unknown', 'missing'];   // known · name not known · lost contact
+const statusOf = v => PERSON_STATUS.includes(v) ? v : 'known';
+// a stand-in name for someone whose real name isn't known yet, e.g. "Unknown father"
+function unknownName(relation, gender) {
+  const f = gender === 'female', m = gender === 'male';
+  const word = { parent: f ? 'mother' : m ? 'father' : 'parent', child: f ? 'daughter' : m ? 'son' : 'child', spouse: f ? 'wife' : m ? 'husband' : 'spouse', sibling: f ? 'sister' : m ? 'brother' : 'sibling' }[relation];
+  return word ? 'Unknown ' + word : 'Unknown relative';
+}
 const publicPerson = p => ({
   id: p.id, name: p.name, gender: p.gender, birthYear: p.birthYear, deathYear: p.deathYear,
   birthPlace: p.birthPlace, village: p.village || '', region: p.region || '', notes: p.notes, fatherId: p.fatherId, motherId: p.motherId,
   birthMonth: p.birthMonth || null, birthDay: p.birthDay || null, candles: (p.candles || []).length,
   spouseId: p.spouseId, claimed: !!p.claimedBy, photo: personPhoto(p),
+  status: statusOf(p.status), lastSeenPlace: p.lastSeenPlace || '', lastSeenYear: p.lastSeenYear || null,
 });
 // a person's picture: one uploaded for them, else the avatar of the account that claimed them
 function personPhoto(p) {
@@ -191,9 +200,11 @@ route('GET', '/api/people', async (req, res, { user }) => {
 
 // Create a person, optionally linked to an existing person with a relation.
 route('POST', '/api/people', async (req, res, { user, body }) => {
-  const name = clean(body.name);
+  const status = statusOf(body.status);
+  const name = clean(body.name) || (status === 'unknown' ? '\u0000unknown' : '');
   if (!name) return send(res, 400, { error: 'Name is required.' });
-  const p = { id: uid(), treeId: user.treeId, name, gender: clean(body.gender, 10),
+  const p = { id: uid(), treeId: user.treeId, name, gender: clean(body.gender, 10), status,
+    lastSeenPlace: status === 'missing' ? clean(body.lastSeenPlace, 120) : '', lastSeenYear: status === 'missing' ? yearOrNull(body.lastSeenYear) : null,
     birthYear: yearOrNull(body.birthYear), deathYear: yearOrNull(body.deathYear),
     birthPlace: clean(body.birthPlace), village: clean(body.village, 80), region: clean(body.region, 80), notes: clean(body.notes, 1000),
     birthMonth: intIn(body.birthMonth, 1, 12), birthDay: intIn(body.birthMonth, 1, 12) ? intIn(body.birthDay, 1, 31) : null, candles: [],
@@ -240,6 +251,7 @@ route('POST', '/api/people', async (req, res, { user, body }) => {
   } else {
     db.people.push(p);
   }
+  if (p.name === '\u0000unknown') p.name = unknownName(body.relation, p.gender);
   save();
   send(res, 200, publicPerson(p));
 });
@@ -248,7 +260,14 @@ route('PUT', '/api/people/:id', async (req, res, { user, body, params }) => {
   const p = findPerson(user, params.id);
   if (!p) return send(res, 404, { error: 'Not found.' });
   if (p.claimedBy && p.claimedBy !== user.id) return send(res, 403, { error: `${p.name} has an account — only they can edit their own details.` });
-  if ('name' in body) { const n = clean(body.name); if (!n) return send(res, 400, { error: 'Name is required.' }); p.name = n; }
+  if ('status' in body) {
+    const next = statusOf(body.status);
+    if (next === 'unknown' && !clean(body.name ?? p.name)) p.name = unknownName(null, p.gender);
+    p.status = next;
+    if (next !== 'missing') { p.lastSeenPlace = ''; p.lastSeenYear = null; }
+  }
+  if (p.status === 'missing') { if ('lastSeenPlace' in body) p.lastSeenPlace = clean(body.lastSeenPlace, 120); if ('lastSeenYear' in body) p.lastSeenYear = yearOrNull(body.lastSeenYear); }
+  if ('name' in body) { const n = clean(body.name) || (statusOf(p.status) === 'unknown' ? unknownName(null, p.gender) : ''); if (!n) return send(res, 400, { error: 'Name is required.' }); p.name = n; }
   if ('gender' in body) p.gender = clean(body.gender, 10);
   if ('birthYear' in body) p.birthYear = yearOrNull(body.birthYear);
   if ('deathYear' in body) p.deathYear = yearOrNull(body.deathYear);
@@ -306,6 +325,7 @@ require('./v4')(ctx);
 require('./v5')(ctx);
 require('./v6')(ctx);
 require('./v7')(ctx);
+require('./v8')(ctx);
 
 // ---------- static files ----------
 const MIME = { '.webmanifest': 'application/manifest+json', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8' };

@@ -8,6 +8,7 @@ const AUD_LABEL = { family: 'aud_family', friends: 'aud_friends' };
 
 function initSocial() {
   if (window.initV6) initV6();
+  if (window.initV8) initV8();
   if ('IntersectionObserver' in window) new IntersectionObserver(es => { if (es[0].isIntersecting) $('more-posts').click(); }, { rootMargin: '300px' }).observe($('more-posts'));
   $('m-groups').onclick = () => { $('menu').classList.add('hidden'); showView('groups'); };
   $('m-explore').onclick = () => { $('menu').classList.add('hidden'); showView('explore'); };

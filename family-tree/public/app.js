@@ -287,7 +287,7 @@ function draw() {
   for (const p of vis) {
     const c = pos.get(p.id);
     const yrs0 = [p.birthYear || '', p.deathYear ? '– ' + p.deathYear : ''].join(' ').trim();
-    const g = el('g', { class: 'node' + (p.gender === 'female' ? ' female' : '') + (p.id === selectedId ? ' sel' : '') + (p.id === me.personId ? ' me' : ''), transform: `translate(${c.x - NW / 2},${c.y - NH / 2})`,
+    const g = el('g', { class: 'node' + (p.gender === 'female' ? ' female' : '') + (p.id === selectedId ? ' sel' : '') + (p.id === me.personId ? ' me' : '') + (p.status === 'unknown' ? ' unknown' : p.status === 'missing' ? ' missing' : ''), transform: `translate(${c.x - NW / 2},${c.y - NH / 2})`,
       tabindex: 0, role: 'button', 'data-id': p.id, 'aria-label': [p.name, yrs0, p.id === me.personId ? t('you') : ''].filter(Boolean).join(', ') });
     nodeEls.set(p.id, g);
     g.addEventListener('keydown', ev => nodeKey(ev, p, vis, pos));
@@ -297,12 +297,12 @@ function draw() {
     if (p.photo) g.appendChild(el('image', { href: p.photo, x: 12, y: NH / 2 - 16, width: 32, height: 32, preserveAspectRatio: 'xMidYMid slice', 'clip-path': 'url(#avclip)' }));
     else {
       g.appendChild(el('circle', { cx: 28, cy: NH / 2, r: 16, fill: `hsl(${hue} 55% 45%)` }));
-      g.appendChild(el('text', { class: 'ini', x: 28, y: NH / 2 + 5 }, [...p.name.trim()][0].toUpperCase()));
+      g.appendChild(el('text', { class: 'ini', x: 28, y: NH / 2 + 5 }, p.status === 'unknown' ? '?' : [...p.name.trim()][0].toUpperCase()));
     }
     g.appendChild(el('text', { class: 'nm', x: (44 + NW) / 2, y: 22 }, shortName(p.name)));
     const yrs = [p.birthYear || '', p.deathYear ? '– ' + p.deathYear : ''].join(' ').trim();
     // the years are wrapped in a bidi isolate so "1925 – 2001" keeps its order inside right-to-left text
-    g.appendChild(el('text', { class: 'sub', x: (44 + NW) / 2, y: 41 }, (p.id === me.personId ? t('you') + (yrs ? ' · ' : '') : '') + (yrs ? '\u2066' + yrs + '\u2069' : '')));
+    g.appendChild(el('text', { class: 'sub', x: (44 + NW) / 2, y: 41 }, (p.id === me.personId ? t('you') + (yrs ? ' · ' : '') : '') + (yrs ? '\u2066' + yrs + '\u2069' : (p.status === 'missing' ? t('Missing') : p.status === 'unknown' ? t('Name unknown') : ''))));
     g.addEventListener('click', ev => {
       ev.stopPropagation();
       if (nodeDragged) return; // the click that ends a drag is not a selection
@@ -630,13 +630,14 @@ function renderPanel() {
     }).catch(() => {});
   }
 
-  renderCompare(p); renderLinks(p);
+  renderCompare(p); renderLinks(p); if (window.renderMissingBox) renderMissingBox(p);
   const adding = mode === 'add';
   $('form-title').textContent = adding ? `Add a ${addRel} for ${p.name}` : 'Edit details';
   $('pf-cancel').classList.toggle('hidden', !adding);
   $('pf-save').textContent = adding ? 'Add to tree' : t('save');
   const src = adding ? { name: '', gender: addRel === 'spouse' ? (p.gender === 'female' ? 'male' : p.gender === 'male' ? 'female' : '') : '', birthYear: '', deathYear: '', birthPlace: '', village: '', region: '', notes: '' } : p;
   $('pf-name').value = src.name; $('pf-gender').value = src.gender || '';
+  $('pf-status').value = src.status || 'known'; $('pf-lastplace').value = src.lastSeenPlace || ''; $('pf-lastyear').value = src.lastSeenYear || ''; paintStatusFields();
   $('pf-birth').value = src.birthYear || ''; $('pf-death').value = src.deathYear || '';
   $('pf-place').value = src.birthPlace || ''; $('pf-notes').value = src.notes || '';
   $('pf-village').value = src.village || ''; $('pf-region').value = src.region || '';
@@ -675,9 +676,11 @@ function renderCompare(p) {
 $('panel-close').onclick = () => { selectedId = null; draw(); renderPanel(); };
 document.querySelectorAll('[data-rel]').forEach(btn => btn.onclick = () => { mode = 'add'; addRel = btn.dataset.rel; renderPanel(); });
 $('pf-cancel').onclick = () => { mode = 'edit'; addRel = null; renderPanel(); };
+function paintStatusFields() { const s = $('pf-status').value; $('pf-missing').classList.toggle('hidden', s !== 'missing'); $('pf-name').required = s !== 'unknown'; $('pf-name').placeholder = s === 'unknown' ? 'Name (leave empty if not known)' : 'Full name'; }
+$('pf-status').onchange = paintStatusFields;
 $('person-form').onsubmit = async e => {
   e.preventDefault();
-  const data = { name: $('pf-name').value, gender: $('pf-gender').value, birthYear: $('pf-birth').value, deathYear: $('pf-death').value, birthPlace: $('pf-place').value, village: $('pf-village').value, region: $('pf-region').value, notes: $('pf-notes').value,
+  const data = { name: $('pf-name').value, status: $('pf-status').value, lastSeenPlace: $('pf-lastplace').value, lastSeenYear: $('pf-lastyear').value, gender: $('pf-gender').value, birthYear: $('pf-birth').value, deathYear: $('pf-death').value, birthPlace: $('pf-place').value, village: $('pf-village').value, region: $('pf-region').value, notes: $('pf-notes').value,
     birthMonth: $('pf-bmonth').value, birthDay: $('pf-bday').value };
   try {
     if (mode === 'add') {
