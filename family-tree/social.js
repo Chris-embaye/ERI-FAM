@@ -5,6 +5,8 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 
+const { crossSim } = require('./names');
+
 module.exports = function register(ctx) {
   const { route, send, db, save, uid, clean, yearOrNull, findPerson, isAncestor, treePeople, publicPerson, notify, DATA_DIR } = ctx;
   const files = ctx.files;
@@ -28,14 +30,15 @@ module.exports = function register(ctx) {
   }
   // Names here often include father/grandfather names, so a name whose words are
   // all contained in a longer name counts as a strong match.
-  function nameSim(a, b) {
-    a = norm(a); b = norm(b);
+  function nameSim(a0, b0) {
+    const cross = crossSim(a0, b0);   // Ge'ez / Arabic / Latin spellings
+    const a = norm(a0), b = norm(b0);
     if (!a || !b) return 0;
     const ta = a.split(' ').sort(), tb = b.split(' ').sort();
     let best = Math.max(dice(a, b), dice(ta.join(' '), tb.join(' ')));
     const [small, big] = ta.length <= tb.length ? [ta, tb] : [tb, ta];
     if (small.length >= 2 && small.every(w => big.some(x => x === w || dice(x, w) >= 0.85))) best = Math.max(best, 0.92);
-    return best;
+    return Math.max(best, cross);
   }
   const textSim = (a, b) => {
     const x = norm(a), y = norm(b);

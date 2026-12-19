@@ -307,7 +307,7 @@ route('POST', '/api/people/:id/invite', async (req, res, { user, params }) => {
   let token = Object.keys(db.invites).find(k => db.invites[k].personId === p.id);
   if (!token) {
     token = crypto.randomBytes(12).toString('hex');
-    db.invites[token] = { personId: p.id, createdBy: user.id };
+    db.invites[token] = { personId: p.id, createdBy: user.id, ts: Date.now() };
   }
   if (!user.invitedAt) user.invitedAt = Date.now();
   save();
@@ -327,15 +327,20 @@ require('./v6')(ctx);
 require('./v7')(ctx);
 require('./v8')(ctx);
 require('./v9')(ctx);
+require('./v10')(ctx);
 
 // ---------- static files ----------
 const MIME = { '.webmanifest': 'application/manifest+json', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8' };
 function serveStatic(req, res, pathname) {
   let rel = pathname === '/' ? '/index.html' : pathname;
   const file = path.normalize(path.join(PUBLIC, rel));
-  if (!file.startsWith(PUBLIC + path.sep) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
+  if (pathname === '/' || !file.startsWith(PUBLIC + path.sep) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
     // single-page app fallback (e.g. /join/<token>)
-    return fs.readFile(path.join(PUBLIC, 'index.html'), (e, d) => {
+    return fs.readFile(path.join(PUBLIC, 'index.html'), 'utf8', (e, d) => {
+      if (e) { res.writeHead(500); return res.end(); }
+      // link previews (WhatsApp and others read these tags)
+      const meta = ctx.pageMeta ? ctx.pageMeta(pathname, req) : '';
+      if (meta) d = d.replace('</head>', meta + '</head>');
       // links that carry a secret (/s/<token> share links, /unsubscribe/…) must never be indexed or leak through the referrer
       const secret = /^\/(s|unsubscribe|reset|join|post)\//.test(pathname);
       res.writeHead(200, { 'Content-Type': MIME['.html'], ...(secret ? { 'X-Robots-Tag': 'noindex, nofollow', 'Referrer-Policy': 'no-referrer' } : {}) }); res.end(d);
@@ -376,6 +381,7 @@ const server = http.createServer(async (req, res) => {
       if (['/api/login', '/api/signup', '/api/forgot', '/api/reset'].includes(url.pathname) && limited(req, 'auth', 20, 5 * 60e3))
         return send(res, 429, { error: 'Too many attempts. Try again in a few minutes.' });
       const user = currentUser(req);
+      if (user && ctx.touchUser) ctx.touchUser(user);
       if (r.auth && !user) return send(res, 401, { error: 'Please log in.' });
       const body = req.method === 'GET' || req.method === 'DELETE' || upload ? {} : await readBody(req);
       return await r.handler(req, res, { user, body, params: m.groups || {}, query: url.searchParams });

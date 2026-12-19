@@ -59,7 +59,7 @@ for (const x of ['Your 3rd cousin', 'Your 11th cousin, 2× removed', 'Your 2×gr
 
 // 4. every message the server can send has a translation
 const msgs = new Map();
-for (const f of ['server.js', 'social.js', 'extra.js', 'more.js', 'v4.js', 'v5.js', 'v6.js', 'v7.js', 'v8.js', 'v9.js']) {
+for (const f of ['server.js', 'social.js', 'extra.js', 'more.js', 'v4.js', 'v5.js', 'v6.js', 'v7.js', 'v8.js', 'v9.js', 'v10.js']) {
   const src = fs.readFileSync(__dirname + '/' + f, 'utf8');
   // `${cond ? 'a' : 'b'}` becomes both real messages; any other ${...} is a name/number
   const expand = s => {
