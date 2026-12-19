@@ -6,6 +6,7 @@ const path = require('path');
 const crypto = require('crypto');
 
 const { crossSim } = require('./names');
+const { stripMetadata } = require('./images');
 
 module.exports = function register(ctx) {
   // files attached to a chat message (voice note, photo) and its emoji reactions
@@ -479,7 +480,7 @@ module.exports = function register(ctx) {
     const type = sniff(buf);
     if (!type) return { error: 'That file is not a valid image.' };
     const file = crypto.randomBytes(12).toString('hex') + '.' + EXT[type];
-    await files.put(file, buf);
+    await files.put(file, stripMetadata(buf, type));   // GPS position, camera and time are removed
     return { file };
   }
   const removeFile = f => { if (f) files.del(f); };
