@@ -557,7 +557,7 @@ module.exports = function register(ctx) {
     save(); send(res, 200, { ok: true });
   });
   route('GET', '/api/admin/reports', async (req, res, { user }) => {
-    if (!process.env.ADMIN_EMAIL || user.email !== process.env.ADMIN_EMAIL.toLowerCase()) return send(res, 403, { error: 'Not allowed.' });
+    if (!(ctx.isAdmin && ctx.isAdmin(user))) return send(res, 403, { error: 'Not allowed.' });
     send(res, 200, db.reports.filter(r => r.open).map(r => ({ ...r, reporter: (userById(r.reporterId) || {}).email, target: (userById(r.targetId) || {}).email })));
   });
 

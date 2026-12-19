@@ -1,6 +1,7 @@
 // Tests: groups, followers, stories, video, several photos, mentions, hashtags, reactions, sharing, editing. node test-v5.js
 'use strict';
 const os = require('os'), fs = require('fs'), path = require('path'), assert = require('assert');
+process.env.VIDEO_TRANSCODE = '0'; // this test sends hand-made video bytes; the real-ffmpeg path is covered by test-video.js
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'erifam-v5-'));
 const log = console.log; console.log = () => {};
 const server = require('./server');

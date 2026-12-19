@@ -45,7 +45,7 @@ const get = p => new Promise(res => http.get({ port, path: p, timeout: 3000 }, r
     ['DATABASE_URL', 'a Postgres or Supabase connection string, so data survives redeploys'],
     ['SMTP_URL', 'your email provider, e.g. smtps://user:pass@smtp.provider.com:465'],
     ['MAIL_FROM', 'the sender address, e.g. Eri-Fam <hello@yourdomain.com>'],
-    ['ADMIN_EMAIL', 'the account that can use the Moderation page'],
+    ['ADMIN_EMAIL', 'the account(s) that can use the Moderation page (several: separate with commas)'],
     ['BASE_URL', 'your public address, e.g. https://eri-fam.example.com'],
   ];
   for (const [k, why] of need) has(k) ? ok(k + ' is set') : (strict ? no : wr)(`${k} is not set here: ${why}`);

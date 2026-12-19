@@ -29,7 +29,9 @@ module.exports = function register(ctx) {
     db.uploads.push({ file: r.file, userId: user.id, kind: 'photo', ts: Date.now() }); save();
     send(res, 200, { file: r.file, url: '/api/photos/' + r.file });
   });
-  const VIDEO_MAX = 20e6;
+  const VIDEO_MAX = 20e6;                                   // what is stored
+  const videos = require('./videos');
+  const VIDEO_IN_MAX = videos.enabled ? 80e6 : VIDEO_MAX;   // what may be sent: with ffmpeg, phone videos are shrunk after upload
   const videoType = buf => {
     if (buf.length > 12 && buf.slice(4, 8).toString('latin1') === 'ftyp') return { ext: 'mp4', mime: 'video/mp4' };
     if (buf.length > 4 && buf.readUInt32BE(0) === 0x1A45DFA3) return { ext: 'webm', mime: 'video/webm' };
@@ -38,16 +40,23 @@ module.exports = function register(ctx) {
   route('POST', '/api/upload/video', async (req, res, { user }) => {
     if (!ctx.reserveUpload(user.id, res)) { req.resume(); return send(res, 429, { error: 'Too many unused uploads. Post or remove some first.' }); }
     const len = Number(req.headers['content-length'] || 0);
-    if (len > VIDEO_MAX) { req.resume(); return send(res, 413, { error: 'Video is too large (max 20 MB).' }); }
+    if (len > VIDEO_IN_MAX) { req.resume(); return send(res, 413, { error: videos.enabled ? 'Video is too large (max 80 MB).' : 'Video is too large (max 20 MB).' }); }
     const chunks = []; let size = 0, tooBig = false;
     await new Promise(resolve => {
-      req.on('data', d => { size += d.length; if (size > VIDEO_MAX) { tooBig = true; chunks.length = 0; } else if (!tooBig) chunks.push(d); });
+      req.on('data', d => { size += d.length; if (size > VIDEO_IN_MAX) { tooBig = true; chunks.length = 0; } else if (!tooBig) chunks.push(d); });
       req.on('end', resolve); req.on('error', resolve);
     });
-    if (tooBig) return send(res, 413, { error: 'Video is too large (max 20 MB).' });
-    const buf = Buffer.concat(chunks), type = videoType(buf);
+    if (tooBig) return send(res, 413, { error: videos.enabled ? 'Video is too large (max 80 MB).' : 'Video is too large (max 20 MB).' });
+    let buf = Buffer.concat(chunks); const type = videoType(buf);
     if (!type) return send(res, 400, { error: 'Video must be an MP4 or WebM file.' });
-    const file = crypto.randomBytes(12).toString('hex') + '.' + type.ext;
+    let ext = type.ext;
+    if (videos.enabled) {
+      const r = await videos.cleanVideo(buf, type.ext);
+      if (r.error) return send(res, 400, { error: 'That video could not be read. Try another one.' });
+      buf = r.buf; ext = 'mp4';
+    }
+    if (buf.length > VIDEO_MAX) return send(res, 413, { error: 'Video is too large (max 20 MB).' });
+    const file = crypto.randomBytes(12).toString('hex') + '.' + ext;
     await files.put(file, buf);
     db.uploads.push({ file, userId: user.id, kind: 'video', ts: Date.now() }); save();
     send(res, 200, { file, url: '/api/video/' + file });

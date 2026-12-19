@@ -112,7 +112,9 @@ module.exports = function register(ctx) {
   // ======================================================================
   // Administrators (ADMIN_EMAIL)
   // ======================================================================
-  ctx.isAdmin = user => { const a = String(process.env.ADMIN_EMAIL || '').trim().toLowerCase(); return !!a && !!user && user.email === a; };
+  // ADMIN_EMAIL may hold several addresses separated by commas or spaces, so moderation does not depend on one person.
+  ctx.adminEmails = () => String(process.env.ADMIN_EMAIL || '').split(/[\s,;]+/).map(a => a.trim().toLowerCase()).filter(Boolean);
+  ctx.isAdmin = user => !!user && !!user.email && ctx.adminEmails().includes(String(user.email).toLowerCase());
   const needAdmin = (res, user) => { if (ctx.isAdmin(user)) return true; send(res, 403, { error: 'Not allowed.' }); return false; };
 
   // ======================================================================

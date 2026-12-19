@@ -34,7 +34,7 @@ npm run check       # lists what your host still needs
 | `DATABASE_URL` | Postgres connection string | yes for real use |
 | `SMTP_URL` | `smtps://user:password@host:465` | yes |
 | `MAIL_FROM` | `Eri-Fam <hello@yourdomain.com>` | yes |
-| `ADMIN_EMAIL` | the email you sign up with, to moderate | yes |
+| `ADMIN_EMAIL` | the email(s) you sign up with, to moderate; separate several with commas | yes |
 | `VAPID_SUBJECT` | `mailto:you@yourdomain.com` | recommended |
 
 **Database.** With `DATABASE_URL` set, the app stores everything in Postgres. Photos and voice notes are still files in `DATA_DIR`, so keep the disk or volume attached. If you start with the file store and switch later, run `DATABASE_URL=... node migrate-to-pg.js` once, with the app stopped, to move the data.

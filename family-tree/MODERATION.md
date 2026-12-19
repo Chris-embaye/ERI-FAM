@@ -4,7 +4,7 @@ The app holds family data, photos of children and lost relatives, and notices ab
 
 ## Who
 
-- **Two people**, so one can be away. Set `ADMIN_EMAIL` to the first person's account. Only that account sees the Moderation page today, so decide who covers the other's absence, and tell me if you want more than one administrator.
+- **Two people**, so one can be away. Set `ADMIN_EMAIL` to both accounts, separated by a comma (`a@example.com,b@example.com`). Each of them sees the Moderation page and gets the report alerts.
 - Anyone who moderates reads the Terms and Privacy pages first and agrees to keep what they see private.
 
 ## The daily routine (5 minutes)

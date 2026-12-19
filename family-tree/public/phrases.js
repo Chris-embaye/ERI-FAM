@@ -631,6 +631,9 @@ const PHRASES = [
   ['Could not save the picture.', 'تعذّر حفظ الصورة.', 'ስእሊ ክዕቀብ ኣይተኻኣለን።'],
   ['The saved video is over 20 MB. Trim it shorter and try again.', 'الفيديو المحفوظ أكبر من 20 ميغابايت. قصّره وحاول مرة أخرى.', 'እቲ ዝተዓቀበ ቪድዮ ልዕሊ 20 MB እዩ። ኣሕጽሮ ከኣ ደጊምካ ፈትን።'],
   ['Could not save.', 'تعذّر الحفظ.', 'ክዕቀብ ኣይተኻኣለን።'],
+  // ---------- v13 video ----------
+  ['Video is too large (max 80 MB).', 'الفيديو كبير جدًا (الحد الأقصى 80 ميغابايت).', 'ቪድዮ ዓቢ እዩ (ዝለዓለ 80 MB)።'],
+  ['That video could not be read. Try another one.', 'تعذّرت قراءة هذا الفيديو. جرّب فيديو آخر.', 'እዚ ቪድዮ ክነበብ ኣይተኻኣለን። ካልእ ፈትን።'],
   // ---------- tree editing ----------
   ['Drag a person onto another to connect them.', 'اسحب شخصًا وأفلته على آخر لربطهما.', 'ሰብ ናብ ካልእ ስሒብካ ኣንብር፡ ንምትእስሳር።'],
   ['Double-click a name to rename it.', 'انقر مرتين على اسم لتغييره.', 'ስም ክትቅይር ኣብ ስም ክልተ ጊዜ ጠውቕ።'],

@@ -45,7 +45,7 @@ Light/dark theme, top bar with search, **Home feed** (posts with photos, family 
 |---|---|---|
 | `PORT` | 3000 | HTTP port |
 | `DATA_DIR` | `./data` | where `db.json` and `uploads/` live (file mode) — mount a volume here. Not needed with `DATABASE_URL` |
-| `ADMIN_EMAIL` | — | account allowed to read `GET /api/admin/reports` |
+| `ADMIN_EMAIL` | — | account(s) allowed to moderate; separate several addresses with commas |
 | `NODE_ENV` | — | set to `production` to stop returning dev tokens from the API |
 | `BASE_URL` | request host | public URL used in verification / reset emails |
 | `SMTP_URL` | — | send email through any SMTP provider: `smtps://user:pass@smtp.example.com:465` or `smtp://user:pass@host:587` (STARTTLS is required before credentials are sent). URL-encode special characters in the password |
@@ -195,3 +195,10 @@ Whenever someone adds a photo or video (to a post, a story or a chat), an editor
 - **How it works.** Everything runs in the browser, and nothing is uploaded until the person taps Done. Filters are computed pixel by pixel, so they look the same on every phone. A finished video is recorded in the browser while it plays, with the music mixed in, so **saving takes as long as the clip plays** and the screen must stay open. Re-saving a video also drops the original file's hidden metadata. The result is MP4 (Safari) or WebM (Chrome, Firefox) and must stay under 20 MB.
 - **Checked** in Chromium: filters, crop, text, stickers, trimming, music mixing and upload. **Not checked:** Safari and iPhone (recording and audio there are the likeliest to differ), and long or high-resolution videos on older phones. Where a browser cannot record video, the editor is skipped and the original is used.
 - Code: `public/editor.js`; the maths is covered by `test-editor.js`.
+
+
+## v13 — video clean-up and several administrators
+
+- **Video clean-up (needs `ffmpeg`).** When `ffmpeg` is installed (the Dockerfile installs it), every uploaded video is re-encoded on the server to a 1280-pixel-wide H.264/AAC MP4 with the faststart flag, cut at 60 seconds, and stripped of all metadata (GPS position, device, titles). Phones can upload up to **80 MB**; the stored result must be **20 MB or less**, otherwise the upload is refused with a message. One video is processed at a time so a few uploads cannot use up the server's CPU. Set `VIDEO_TRANSCODE=0` to turn it off; without `ffmpeg` the app falls back to the old behaviour (20 MB, stored as sent, metadata not removed).
+- **Several administrators.** `ADMIN_EMAIL` may now list more than one address, separated by commas (`a@example.com,b@example.com`). Each of them sees the Moderation page and receives the report alerts. Administrators cannot suspend each other.
+- Tests: `node test-video.js` (skipped if `ffmpeg` is missing) and `node test-admins.js`.
