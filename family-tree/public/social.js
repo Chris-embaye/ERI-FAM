@@ -20,8 +20,9 @@ function initSocial() {
 }
 
 // ---------- uploads ----------
-const uploadPhoto = async file => api('POST', '/api/upload/photo', { photo: await shrinkImage(file) });
+const uploadPhoto = async file => { file = await editBeforeUpload(file); return api('POST', '/api/upload/photo', { photo: await shrinkImage(file) }); };
 async function uploadVideo(file) {
+  file = await editBeforeUpload(file);   // filters, trimming and music (the person can skip with “Use original”)
   if (file.size > 20e6) throw new Error('Video is too large (max 20 MB).');
   const r = await fetch('/api/upload/video', { method: 'POST', headers: { 'Content-Type': file.type || 'video/mp4' }, body: file });
   const d = await r.json().catch(() => ({}));

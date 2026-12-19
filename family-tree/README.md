@@ -185,3 +185,13 @@ Family → Who is this? Post an old photo with what you know (year, place). Rela
 - **Administrator alerts.** A new report creates an in-app alert for the `ADMIN_EMAIL` account and an email at most every 30 minutes.
 - **Deploying.** `npm run check` (or `node check-deploy.js`) verifies the Docker image contents, starts the server in production mode and lists the settings your host still needs. See `DEPLOY.md` for the step-by-step and `MODERATION.md` for the day-to-day routine.
 - **Photo privacy.** Every uploaded picture has its hidden metadata (GPS position, camera, time, embedded text) removed on the server before it is stored (`images.js`); picture data and colour profiles are untouched. The browser also always redraws JPEGs before upload. Videos and voice notes are stored as sent, so ask people not to share recordings that reveal where they live.
+
+## v12: photo and video editor
+
+Whenever someone adds a photo or video (to a post, a story or a chat), an editor opens first. They can finish with **Use original**.
+
+- **Filters** (11 looks), **Adjust** (brightness, contrast, colour), **Crop** (rotate, flip, square / 4:5 / 3:4 / 9:16 / 16:9, zoom and drag), **Text** and **Stickers** (emoji, including the Eritrean flag; drag to place, resize, recolour), **Trim** (videos, up to 60 seconds) and **Music**.
+- **Music.** Five tracks are generated inside the app (calm, warm strings, upbeat, celebration, remembrance), so there are no licensing worries. People can also add a music file from their own device; the Terms say they must have the right to use it. A photo with music is turned into a 10-second video with a slow zoom.
+- **How it works.** Everything runs in the browser, and nothing is uploaded until the person taps Done. Filters are computed pixel by pixel, so they look the same on every phone. A finished video is recorded in the browser while it plays, with the music mixed in, so **saving takes as long as the clip plays** and the screen must stay open. Re-saving a video also drops the original file's hidden metadata. The result is MP4 (Safari) or WebM (Chrome, Firefox) and must stay under 20 MB.
+- **Checked** in Chromium: filters, crop, text, stickers, trimming, music mixing and upload. **Not checked:** Safari and iPhone (recording and audio there are the likeliest to differ), and long or high-resolution videos on older phones. Where a browser cannot record video, the editor is skipped and the original is used.
+- Code: `public/editor.js`; the maths is covered by `test-editor.js`.

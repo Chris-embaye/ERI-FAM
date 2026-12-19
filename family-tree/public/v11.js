@@ -8,7 +8,7 @@ function chatPhoto(url) {
 // choose a picture from the phone, shrink it, hand it back
 function pickChatPhoto(done) {
   const f = h('input', { type: 'file', accept: 'image/*' });
-  f.onchange = async () => { if (!f.files[0]) return; try { done(await shrinkImage(f.files[0])); } catch (e) { toast(e.message); } };
+  f.onchange = async () => { if (!f.files[0]) return; try { const edited = await editBeforeUpload(f.files[0]); done(await shrinkImage(edited)); } catch (e) { if (e.message) toast(e.message); } };
   f.click();
 }
 // reaction chips under a message, plus a small + to add one
