@@ -91,5 +91,18 @@ module.exports = function register(ctx) {
       note: 'Counts only. "Active" means the person opened the app that day. Activity is tracked from the day this feature was deployed.',
     });
   });
+  // A new report reaches the administrator right away (in the app, and by email at most once every 30 minutes),
+  // so reports are not sitting unseen until someone remembers to open the Moderation page.
+  let lastAdminMail = 0;
+  ctx.alertAdmin = text => {
+    const addr = String(process.env.ADMIN_EMAIL || '').trim().toLowerCase();
+    const admin = addr && db.users.find(u => u.email === addr);
+    if (!admin) return;
+    ctx.notify(admin.id, 'moderation', text, 'admin');
+    if (ctx.mail && Date.now() - lastAdminMail > 30 * 60e3) {
+      lastAdminMail = Date.now();
+      ctx.mail(admin.email, 'Eri-Fam: a report needs review', `${text}\n\nOpen Eri-Fam → Moderation to review it.`).catch(() => {});
+    }
+  };
   ctx.deleteHooks.push(() => {});
 };

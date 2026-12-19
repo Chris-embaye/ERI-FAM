@@ -8,6 +8,9 @@ const crypto = require('crypto');
 const { crossSim } = require('./names');
 
 module.exports = function register(ctx) {
+  // files attached to a chat message (voice note, photo) and its emoji reactions
+  ctx.msgFiles = m => [m.audio && m.audio.file, m.photo].filter(Boolean);
+  ctx.reactSummary = (m, userId) => { const counts = {}; for (const e of Object.values(m.reacts || {})) counts[e] = (counts[e] || 0) + 1; return { counts, mine: (m.reacts || {})[userId] || null }; };
   const { route, send, db, save, uid, clean, yearOrNull, findPerson, isAncestor, treePeople, publicPerson, notify, DATA_DIR } = ctx;
   const files = ctx.files;
 
@@ -410,7 +413,7 @@ module.exports = function register(ctx) {
       const last = msgs[msgs.length - 1];
       const c = connectionStatus(user.id, o.id);
       return { user: publicUser(o), family: o.treeId === user.treeId, relation: o.treeId === user.treeId ? 'family' : (c && c.kind),
-        connectionId: c && c.id, last: last ? { text: last.text ? last.text.slice(0, 80) : 'Voice message', ts: last.ts, mine: last.from === user.id } : null,
+        connectionId: c && c.id, last: last ? { text: last.text ? last.text.slice(0, 80) : last.photo ? 'Photo' : 'Voice message', ts: last.ts, mine: last.from === user.id } : null,
         unread: msgs.filter(m => m.to === user.id && !m.read).length };
     });
     out.sort((a, b) => ((b.last && b.last.ts) || 0) - ((a.last && a.last.ts) || 0));
@@ -422,7 +425,7 @@ module.exports = function register(ctx) {
     let changed = false;
     msgs.forEach(m => { if (m.to === user.id && !m.read) { m.read = true; changed = true; } });
     if (changed) save();
-    send(res, 200, msgs.slice(-200).map(m => ({ id: m.id, mine: m.from === user.id, text: m.text, ts: m.ts, audio: m.audio ? { url: '/api/audio/' + m.audio.file, dur: m.audio.dur } : null })));
+    send(res, 200, msgs.slice(-200).map(m => ({ id: m.id, mine: m.from === user.id, text: m.text, ts: m.ts, audio: m.audio ? { url: '/api/audio/' + m.audio.file, dur: m.audio.dur } : null, photo: m.photo ? '/api/photos/' + m.photo : null, reacts: ctx.reactSummary(m, user.id) })));
   });
   route('POST', '/api/messages/:uid', async (req, res, { user, params, body }) => {
     if (!canChat(user, params.uid)) return send(res, 403, { error: 'You can only chat with family and connections.' });
@@ -431,11 +434,13 @@ module.exports = function register(ctx) {
     if (recent >= 30) return send(res, 429, { error: 'Slow down a little.' });
     const aud = body.audio && ctx.takeAudio ? ctx.takeAudio(user, body.audio, body.audioDur) : null;
     if (aud && aud.error) return send(res, 400, aud);
-    if (!text && !aud) return send(res, 400, { error: 'Message is empty.' });
-    const m = { id: uid(), from: user.id, to: params.uid, text, ts: Date.now(), read: false, ...(aud ? { audio: aud } : {}) };
+    let photo = null;
+    if (body.photo) { const r = await saveImage(body.photo); if (r.error) { if (aud) db.uploads.push({ file: aud.file, userId: user.id, kind: 'audio', ts: Date.now() }); return send(res, 400, { error: r.error }); } photo = r.file; }
+    if (!text && !aud && !photo) return send(res, 400, { error: 'Message is empty.' });
+    const m = { id: uid(), from: user.id, to: params.uid, text, ts: Date.now(), read: false, ...(aud ? { audio: aud } : {}), ...(photo ? { photo } : {}) };
     db.messages.push(m); save();
     if (ctx.push) ctx.push(params.uid, { type: 'message', from: user.id, name: user.name, pref: ctx.notifPref(params.uid, 'message') });
-    send(res, 200, { id: m.id, mine: true, text, ts: m.ts, audio: aud ? { url: '/api/audio/' + aud.file, dur: aud.dur } : null });
+    send(res, 200, { id: m.id, mine: true, text, ts: m.ts, audio: aud ? { url: '/api/audio/' + aud.file, dur: aud.dur } : null, photo: photo ? '/api/photos/' + photo : null, reacts: { counts: {}, mine: null } });
   });
 
   // ---- notifications & summary ----
@@ -547,6 +552,7 @@ module.exports = function register(ctx) {
     const reason = clean(body.reason, 500);
     if (!t || !reason) return send(res, 400, { error: 'Choose a person and describe the problem.' });
     db.reports.push({ id: uid(), reporterId: user.id, targetId: t.id, reason, postId: clean(body.postId, 40) || null, ts: Date.now(), open: true });
+    if (ctx.alertAdmin) ctx.alertAdmin('A new report was filed and needs review.');
     save(); send(res, 200, { ok: true });
   });
   route('GET', '/api/admin/reports', async (req, res, { user }) => {
@@ -562,7 +568,7 @@ module.exports = function register(ctx) {
     for (const [k, s] of Object.entries(db.sessions)) if (s.userId === id) delete db.sessions[k];
     db.history = db.history.filter(h => h.userId !== id);
     db.connections = db.connections.filter(c => c.fromId !== id && c.toId !== id);
-    db.messages.filter(m => (m.from === id || m.to === id) && m.audio).forEach(m => ctx.removeFile && ctx.removeFile(m.audio.file));
+    db.messages.filter(m => m.from === id || m.to === id).forEach(m => ctx.msgFiles(m).forEach(f => ctx.removeFile && ctx.removeFile(f)));
     db.messages = db.messages.filter(m => m.from !== id && m.to !== id);
     db.notifications = db.notifications.filter(n => n.userId !== id);
     db.blocks = db.blocks.filter(b => b.userId !== id && b.blockedId !== id);

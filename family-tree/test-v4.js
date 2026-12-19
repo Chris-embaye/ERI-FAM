@@ -164,7 +164,8 @@ server.listen(0, async () => {
     assert.strictEqual(await ctx.runDigests(now + 1000), 0, 'not again within a week');
     const user = db.users.find(u => u.id === ma.id);
     await ok(c1('PUT', '/api/digest', { on: false }));
-    user.digestAt = 0; assert.strictEqual(await ctx.runDigests(now + 9 * 864e5), 0, 'opt-out respected');
+    user.digestAt = 0; await ctx.runDigests(now + 9 * 864e5);   // (the administrator, who now has an unread report alert, may legitimately get one)
+    assert.strictEqual(user.digestAt, 0, 'opt-out respected: this person was skipped');
     await ok(c1('PUT', '/api/digest', { on: true }));
     user.digestAt = 0; user.unsubToken = 'tok123';
     await ok(client(port)('POST', '/api/unsubscribe', { token: 'bogus' }), 404);

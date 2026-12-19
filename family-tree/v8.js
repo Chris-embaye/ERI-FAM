@@ -197,6 +197,7 @@ module.exports = function register(ctx) {
     if (n.authorId === user.id) return send(res, 400, { error: 'This is your own notice.' });
     if (db.reports.some(r => r.reporterId === user.id && r.missingId === n.id && r.open)) return send(res, 200, { ok: true });
     db.reports.push({ id: uid(), reporterId: user.id, targetId: n.authorId, reason: clean(body.reason, 500) || 'Reported missing-person notice', missingId: n.id, postId: null, ts: Date.now(), open: true });
+    if (ctx.alertAdmin) ctx.alertAdmin('A missing-person notice was reported and needs review.');
     save(); send(res, 200, { ok: true });
   });
 

@@ -80,7 +80,8 @@ module.exports = function register(ctx) {
     const u = userById(userId); if (!u || u.verified === false || !ctx.mail) return;
     if (Date.now() - (lastMail.get(userId) || 0) < 10 * 60 * 1000) return; // at most one notification email per 10 minutes
     lastMail.set(userId, Date.now());
-    ctx.mail(u.email, 'New activity on Eri-Fam', `${text}\n\nOpen Eri-Fam to see it. You can change which emails you get in Settings → Notifications.`).catch(() => {});
+    const mt = require('./mailtext').activityMail(u.lang, require('./servertr').translateServerText(text, u.lang));
+    ctx.mail(u.email, mt.subject, mt.text).catch(() => {});
   };
   const allSettings = u => { const s = settingsOf(u); return { ...s, country: s.country || '', hometown: s.hometown || '', occupation: s.occupation || '', languages: Array.isArray(s.languages) ? s.languages : [],
     privacy: priv(u), notif: notifOf(u), prefs: prefsOf(u), categories: CATS, name: u.name, email: u.email, muted: (s.muted || []).length }; };

@@ -8,7 +8,8 @@
   },
   "scripts": {
     "start": "node server.js",
-    "test": "node test.js && node test-social.js && node test-extra.js && node test-more.js && node test-v3.js && node test-v4.js && node test-v5.js && node test-dnd.js && node test-v6.js && node test-v7.js && node test-v8.js && node test-v9.js && node test-names.js && node test-v10.js && node test-sec.js && node test-i18n.js && node test-smtp.js && node test-push.js && node test-pg.js",
+    "check": "node check-deploy.js",
+    "test": "node test.js && node test-social.js && node test-extra.js && node test-more.js && node test-v3.js && node test-v4.js && node test-v5.js && node test-dnd.js && node test-v6.js && node test-v7.js && node test-v8.js && node test-v9.js && node test-names.js && node test-v10.js && node test-v11.js && node test-sec.js && node test-mailtr.js && node test-i18n.js && node test-smtp.js && node test-push.js && node test-pg.js",
     "test:pg": "TEST_DATABASE_URL=${TEST_DATABASE_URL:?set TEST_DATABASE_URL} node test-pg.js"
   },
   "dependencies": {

@@ -328,6 +328,7 @@ require('./v7')(ctx);
 require('./v8')(ctx);
 require('./v9')(ctx);
 require('./v10')(ctx);
+require('./v11')(ctx);
 
 // ---------- static files ----------
 const MIME = { '.webmanifest': 'application/manifest+json', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8' };

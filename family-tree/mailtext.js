@@ -12,6 +12,7 @@ const T = {
     bdays: 'Birthdays', events: 'Family events', today: 'today', tomorrow: 'tomorrow', inDays: n => `in ${n} days`,
     unread: n => `${n} unread message(s)`, notes: n => `${n} new alert(s)`,
     open: 'Open Eri-Fam', stop: 'Stop these weekly emails',
+    actSubject: 'New activity on Eri-Fam', actFooter: 'Open Eri-Fam to see it. You can change which emails you get in Settings → Notifications.',
   },
   ar: {
     verifySubject: 'أكّد بريدك الإلكتروني في Eri-Fam',
@@ -23,6 +24,7 @@ const T = {
     bdays: 'أعياد الميلاد', events: 'مناسبات العائلة', today: 'اليوم', tomorrow: 'غدًا', inDays: n => `بعد ${n} أيام`,
     unread: n => `${n} رسائل غير مقروءة`, notes: n => `${n} تنبيهات جديدة`,
     open: 'افتح Eri-Fam', stop: 'إيقاف هذه الرسائل الأسبوعية',
+    actSubject: 'نشاط جديد في Eri-Fam', actFooter: 'افتح Eri-Fam لرؤيته. يمكنك تغيير الرسائل التي تصلك من الإعدادات ← الإشعارات.',
   },
   ti: {
     verifySubject: 'ኢሜይልካ ኣብ Eri-Fam ኣረጋግጽ',
@@ -34,6 +36,7 @@ const T = {
     bdays: 'ልደታት', events: 'ናይ ስድራቤት ፍጻመታት', today: 'ሎሚ', tomorrow: 'ጽባሕ', inDays: n => `ኣብ ${n} መዓልታት`,
     unread: n => `${n} ዘይተነበቡ መልእኽታት`, notes: n => `${n} ሓደስቲ መተሓሳሰቢታት`,
     open: 'Eri-Fam ክፈት', stop: 'እዘን ሰሙናዊ ኢሜይላት ኣቋርጽ',
+    actSubject: 'ሓድሽ ንጥፈት ኣብ Eri-Fam', actFooter: 'ንምርኣይ Eri-Fam ክፈት። ኣየናይ ኢሜይላት ከም እተእትው ካብ ቅጥዕታት ← መተሓሳሰቢታት ክትቅይር ትኽእል።',
   },
 };
 const pick = lang => T[LANGS.includes(lang) ? lang : 'en'];
@@ -47,5 +50,6 @@ function digestMail(lang, name, d, unsubUrl, openUrl) {
   text += `\n${t.open}: ${openUrl}\n${t.stop}: ${unsubUrl}\n`;
   return { subject: t.digestSubject, text };
 }
-module.exports = { LANGS, digestMail, verifyMail: (lang, name, url) => ({ subject: pick(lang).verifySubject, text: pick(lang).verify(name, url) }),
+const activityMail = (lang, text) => ({ subject: pick(lang).actSubject, text: `${text}\n\n${pick(lang).actFooter}` });
+module.exports = { LANGS, digestMail, activityMail, verifyMail: (lang, name, url) => ({ subject: pick(lang).verifySubject, text: pick(lang).verify(name, url) }),
   resetMail: (lang, url) => ({ subject: pick(lang).resetSubject, text: pick(lang).reset(url) }) };

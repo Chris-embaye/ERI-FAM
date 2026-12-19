@@ -285,7 +285,7 @@ async function loadAlerts() {
 // ---------- chat ----------
 async function loadChats(keep) {
   const chats = await api('GET', '/api/chats');
-  $('chat-list').replaceChildren(...(chats.length ? chats.map(c => h('div', { class: 'chat-row' + (c.user.id === activeChat ? ' sel' : ''), onclick: () => openChat(c.user) },
+  $('chat-rows').replaceChildren(...(chats.length ? chats.map(c => h('div', { class: 'chat-row' + (c.user.id === activeChat ? ' sel' : ''), onclick: () => openChat(c.user) },
     avatar(c.user, 44),
     h('div', { class: 'grow' }, h('b', {}, c.user.name, c.unread ? h('i', { class: 'badge-n', style: 'position:static' }, c.unread) : h('span', { class: 'tag' }, c.relation || 'friend')),
       h('small', {}, c.last ? (c.last.mine ? 'You: ' : '') + c.last.text : 'Say hello'))))
@@ -307,7 +307,7 @@ async function loadThread(quiet) {
   if (id !== activeChat) return;
   const box = $('chat-msgs');
   const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
-  box.replaceChildren(...msgs.map(m => h('div', { class: 'msg' + (m.mine ? ' mine' : '') + (m.audio ? ' has-audio' : ''), title: when(m.ts), dir: 'auto' }, m.audio ? voiceNote(m.audio) : null, m.text || null)));
+  box.replaceChildren(...msgs.map(m => h('div', { class: 'msg-wrap' + (m.mine ? ' mine' : '') }, h('div', { class: 'msg' + (m.mine ? ' mine' : '') + (m.audio ? ' has-audio' : ''), title: when(m.ts), dir: 'auto' }, m.audio ? voiceNote(m.audio) : null, m.photo ? chatPhoto(m.photo) : null, m.text || null), reactRow(m, 'dm', () => loadThread(true)))));
   if (atBottom || !quiet) box.scrollTop = box.scrollHeight;
 }
 async function sendChat(e) {

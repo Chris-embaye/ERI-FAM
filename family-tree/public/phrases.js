@@ -558,6 +558,16 @@ const PHRASES = [
   ['Remind', 'ذكّرهم', 'ኣዘኻኽር'],
   ['Invited today', 'تمت دعوته اليوم', 'ሎሚ ተዓዲሙ'],
   ['Invited yesterday', 'تمت دعوته أمس', 'ትማሊ ተዓዲሙ'],
+  // ---------- v11 moderation ----------
+  ['A new report was filed and needs review.', 'تم تقديم بلاغ جديد ويحتاج إلى مراجعة.', 'ሓድሽ ጸብጻብ ቀሪቡ፡ ምርምማር የድልዮ።'],
+  ['A missing-person notice was reported and needs review.', 'تم الإبلاغ عن إشعار شخص مفقود ويحتاج إلى مراجعة.', 'ሓደ መፍለጢ ናይ ዝጠፍአ ሰብ ተጸብጺቡ፡ ምርምማር የድልዮ።'],
+  // ---------- v11 chat ----------
+  ['Choose one of the reactions.', 'اختر أحد التفاعلات.', 'ሓደ ካብዞም ግብረ-መልስታት ምረጽ።'],
+  // ---------- v11 chat ----------
+  ['Search messages', 'البحث في الرسائل', 'መልእኽትታት ድለይ'],
+  ['Send a photo', 'إرسال صورة', 'ስእሊ ሰድድ'],
+  ['React', 'تفاعل', 'ግብረ-መልሲ ሃብ'],
+  ['No messages found.', 'لم يتم العثور على رسائل.', 'ዋላ ሓደ መልእኽቲ ኣይተረኽበን።'],
   // ---------- tree editing ----------
   ['Drag a person onto another to connect them.', 'اسحب شخصًا وأفلته على آخر لربطهما.', 'ሰብ ናብ ካልእ ስሒብካ ኣንብር፡ ንምትእስሳር።'],
   ['Double-click a name to rename it.', 'انقر مرتين على اسم لتغييره.', 'ስም ክትቅይር ኣብ ስም ክልተ ጊዜ ጠውቕ።'],

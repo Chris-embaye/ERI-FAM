@@ -177,3 +177,10 @@ Family → Who is this? Post an old photo with what you know (year, place). Rela
 - **Usage numbers (admin only).** Moderation → Usage shows the number to watch: families with two or more members active this week. It also shows daily/weekly/monthly active people, return rates after 7 and 30 days and signups per week. Counts only, no names or content (`GET /api/admin/metrics`). Activity is one date per person per day.
 - **Security fixes from the review.** Place communities can't be made private or entered when private; recordings can't be fetched after a block; parallel uploads respect the cap of 30; a rate-limited message no longer loses its recording; "Who is this?" has a daily quota that deleting doesn't reset, a photo can only be confirmed once, and merging trees keeps these photos. Regression tests are in `test-sec.js`.
 - **Smaller photos.** The browser shrinks anything over ~500 KB to 1280 px before upload. There is no server-side resizing (no image library is installed), so photos uploaded through other clients are stored as sent. Photo and avatar responses are cached for 7 days.
+
+## v11: chat extras, notification emails, deploy checks
+
+- **Chat photos, reactions and search.** Photos can be sent in direct and group chats (only people in that conversation can open them, and they are deleted with the message or account). Each message takes one emoji reaction per person (👍 ❤️ 🙏 😂 😢). The Messages page has a search box over your own conversations.
+- **Notification emails in each person's language.** `servertr.js` runs the same phrase book as the browser, so emails and their subject lines follow the language chosen in the app. Anything without a translation is sent in English.
+- **Administrator alerts.** A new report creates an in-app alert for the `ADMIN_EMAIL` account and an email at most every 30 minutes.
+- **Deploying.** `npm run check` (or `node check-deploy.js`) verifies the Docker image contents, starts the server in production mode and lists the settings your host still needs. See `DEPLOY.md` for the step-by-step and `MODERATION.md` for the day-to-day routine.

@@ -27,3 +27,7 @@ services:
         sync: false
       - key: VAPID_SUBJECT       # mailto:you@yourdomain.com
         sync: false
+      - key: ADMIN_EMAIL         # the account that can use the Moderation page
+        sync: false
+      - key: DATABASE_URL        # optional: Postgres/Supabase connection string (see DEPLOY.md)
+        sync: false

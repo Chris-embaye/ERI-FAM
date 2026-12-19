@@ -770,3 +770,25 @@ html.easy .feed-grid{grid-template-columns:minmax(0,720px)}html.easy .side-right
 .acts button.primary{background:var(--pri);color:var(--on-pri);border-color:var(--pri)}
 
 .stats + .stats{margin-top:10px}
+
+/* chat extras: photos, reactions, search */
+.msg-wrap{display:flex;flex-direction:column;gap:2px;max-width:70%;align-self:flex-start}
+.msg-wrap.mine{align-self:flex-end;align-items:flex-end}
+.msg-wrap .msg{max-width:100%}
+.chat-photo{display:block;max-width:100%;max-height:260px;border-radius:12px;margin:0 0 6px;cursor:zoom-in}
+.msg .chat-photo:last-child,.gc-body .chat-photo:last-child{margin-bottom:0}
+.react-row{display:flex;flex-wrap:wrap;gap:4px;align-items:center;position:relative;min-height:22px}
+.react-chip,.react-add{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;gap:3px;padding:1px 8px;border:1px solid var(--line);border-radius:99px;font-size:13px;background:var(--card);color:var(--tx)}
+.react-chip.on{border-color:var(--pri);background:var(--soft)}
+.react-chip span{font-size:12px;color:var(--mut)}
+.react-add{opacity:.55;padding:1px 9px}
+.react-row:hover .react-add,.react-add:focus-visible{opacity:1}
+.react-pop{position:absolute;inset-inline-start:0;bottom:calc(100% + 4px);z-index:5;display:flex;gap:2px;padding:4px 6px;background:var(--card);border:1px solid var(--line);border-radius:99px;box-shadow:0 6px 20px rgba(0,0,0,.15)}
+.react-pop button{all:unset;cursor:pointer;font-size:20px;padding:2px 5px;border-radius:50%}
+.react-pop button:hover{background:var(--soft)}
+#chat-search-row{padding:0 0 8px;position:sticky;top:0;background:var(--card);z-index:2}
+.chat-search{width:100%;border-radius:99px}
+.chat-hits{display:flex;flex-direction:column;gap:2px;margin-top:6px}
+.chat-hit{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:1px;padding:8px 10px;border-radius:10px}
+.chat-hit:hover{background:var(--soft)}
+@media (hover:none){.react-add{opacity:1}}

@@ -80,10 +80,10 @@ module.exports = function register(ctx) {
   const mutedOf = u => Array.isArray(u.groupMuted) ? u.groupMuted : (u.groupMuted = []);
   const fmtMsg = (m, viewer, g) => {
     const a = userById(m.authorId);
-    return { id: m.id, text: m.text, ts: m.ts, audio: m.audio ? { url: '/api/audio/' + m.audio.file, dur: m.audio.dur } : null, author: a ? publicUser(a) : { id: m.authorId, name: 'Former member' }, mine: m.authorId === viewer.id,
+    return { id: m.id, text: m.text, ts: m.ts, audio: m.audio ? { url: '/api/audio/' + m.audio.file, dur: m.audio.dur } : null, photo: m.photo ? '/api/photos/' + m.photo : null, reacts: ctx.reactSummary(m, viewer.id), author: a ? publicUser(a) : { id: m.authorId, name: 'Former member' }, mine: m.authorId === viewer.id,
       canDelete: m.authorId === viewer.id || isAdmin(g, viewer.id) };
   };
-  ctx.dropGroupChat = g => { db.groupMessages.filter(m => m.groupId === g.id && m.audio).forEach(m => ctx.removeFile(m.audio.file)); db.groupMessages = db.groupMessages.filter(m => m.groupId !== g.id); };
+  ctx.dropGroupChat = g => { db.groupMessages.filter(m => m.groupId === g.id).forEach(m => ctx.msgFiles(m).forEach(f => ctx.removeFile(f))); db.groupMessages = db.groupMessages.filter(m => m.groupId !== g.id); };
 
   route('GET', '/api/groups/:id/messages', async (req, res, { user, params, query }) => {
     const g = chatGroup(user, params.id);
@@ -102,11 +102,13 @@ module.exports = function register(ctx) {
     if (db.groupMessages.filter(m => m.authorId === user.id && now - m.ts < 60000).length >= 30) return send(res, 429, { error: 'Slow down a little.' });
     const aud = body.audio && ctx.takeAudio ? ctx.takeAudio(user, body.audio, body.audioDur) : null;
     if (aud && aud.error) return send(res, 400, aud);
-    if (!text && !aud) return send(res, 400, { error: 'Write a message first.' });
-    const m = { id: uid(), groupId: g.id, authorId: user.id, text, ts: now, ...(aud ? { audio: aud } : {}) };
+    let photo = null;
+    if (body.photo) { const r = await ctx.saveImage(body.photo); if (r.error) { if (aud) db.uploads.push({ file: aud.file, userId: user.id, kind: 'audio', ts: Date.now() }); return send(res, 400, { error: r.error }); } photo = r.file; }
+    if (!text && !aud && !photo) return send(res, 400, { error: 'Write a message first.' });
+    const m = { id: uid(), groupId: g.id, authorId: user.id, text, ts: now, ...(aud ? { audio: aud } : {}), ...(photo ? { photo } : {}) };
     db.groupMessages.push(m);
     const mine = db.groupMessages.filter(x => x.groupId === g.id);
-    if (mine.length > MAX_PER_GROUP) { const old = mine.sort((a, b) => a.ts - b.ts).slice(0, mine.length - MAX_PER_GROUP); old.forEach(x => x.audio && ctx.removeFile(x.audio.file)); const drop = new Set(old.map(x => x.id)); db.groupMessages = db.groupMessages.filter(x => !drop.has(x.id)); }
+    if (mine.length > MAX_PER_GROUP) { const old = mine.sort((a, b) => a.ts - b.ts).slice(0, mine.length - MAX_PER_GROUP); old.forEach(x => ctx.msgFiles(x).forEach(f => ctx.removeFile(f))); const drop = new Set(old.map(x => x.id)); db.groupMessages = db.groupMessages.filter(x => !drop.has(x.id)); }
     readMarks(user)[g.id] = now;
     for (const id of g.members) {
       if (id === user.id || isBlocked(id, user.id)) continue;
@@ -118,7 +120,7 @@ module.exports = function register(ctx) {
   route('DELETE', '/api/groups/:gid/messages/:mid', async (req, res, { user, params }) => {
     const g = chatGroup(user, params.gid), m = g && db.groupMessages.find(x => x.id === params.mid && x.groupId === g.id);
     if (!m || !(m.authorId === user.id || isAdmin(g, user.id))) return send(res, 404, { error: 'Not found.' });
-    if (m.audio) ctx.removeFile(m.audio.file);
+    ctx.msgFiles(m).forEach(f => ctx.removeFile(f));
     db.groupMessages = db.groupMessages.filter(x => x !== m); save(); send(res, 200, { ok: true });
   });
   route('POST', '/api/groups/:id/chat/read', async (req, res, { user, params }) => {
@@ -147,7 +149,7 @@ module.exports = function register(ctx) {
   route('GET', '/api/group-chat/unread', async (req, res, { user }) => send(res, 200, ctx.groupUnread(user)));
 
   ctx.deleteHooks.push(user => {
-    db.groupMessages.filter(m => m.authorId === user.id && m.audio).forEach(m => ctx.removeFile(m.audio.file));
+    db.groupMessages.filter(m => m.authorId === user.id).forEach(m => ctx.msgFiles(m).forEach(f => ctx.removeFile(f)));
     db.groupMessages = db.groupMessages.filter(m => m.authorId !== user.id);
     db.posts.forEach(p => { if (p.poll) p.poll.options.forEach(o => { o.votes = o.votes.filter(v => v !== user.id); }); });
   });

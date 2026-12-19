@@ -71,6 +71,12 @@ server.listen(0, async () => {
     assert.ok(sr.people.some(p => p.name === 'መብራህቱ ተስፋይ'), 'a Latin search finds a Ge\'ez-spelled relative');
     const sr2 = await ok(a('GET', '/api/search?q=' + encodeURIComponent('መብራህቱ')));
     assert.ok(sr2.people.some(p => p.name === 'መብራህቱ ተስፋይ'));
+
+    // ---------------- a new report reaches the administrator ----------------
+    const nb = async () => (await ok(b('GET', '/api/notifications'))); const before = (await nb()).length || (await nb()).items?.length || 0;
+    await ok(a('POST', '/api/report', { userId: ds.id || db.users.find(u => u.email === 'd@x.com').id, reason: 'testing the alert' }));
+    const afterN = await nb(); const list = Array.isArray(afterN) ? afterN : afterN.items || [];
+    assert.ok(list.some(n => /new report was filed/.test(n.text)), 'the administrator is told');
     log('✅ v10 tests passed');
   } catch (e) { log('❌', e); process.exitCode = 1; }
   server.close(); setTimeout(() => process.exit(process.exitCode), 200);
