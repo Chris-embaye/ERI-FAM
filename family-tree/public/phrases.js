@@ -647,6 +647,8 @@ const PHRASES = [
   ['Photo saved to your device.', 'تم حفظ الصورة على جهازك.', 'ስእሊ ኣብ መሳርሒኻ ተዓቂቡ።'],
   ['That photo could not be shared.', 'تعذّرت مشاركة هذه الصورة.', 'እቲ ስእሊ ክካፈል ኣይተኻኣለን።'],
   ['That event was not found. It may be in another family’s tree.', 'لم يتم العثور على هذه المناسبة. ربما هي في شجرة عائلة أخرى.', 'እቲ ኩነት ኣይተረኽበን። ኣብ ኦም ካልእ ቤተሰብ ክኸውን ይኽእል።'],
+  // ---------- v15 share language ----------
+  ['Message language', 'لغة الرسالة', 'ቋንቋ መልእኽቲ'],
   // ---------- tree editing ----------
   ['Drag a person onto another to connect them.', 'اسحب شخصًا وأفلته على آخر لربطهما.', 'ሰብ ናብ ካልእ ስሒብካ ኣንብር፡ ንምትእስሳር።'],
   ['Double-click a name to rename it.', 'انقر مرتين على اسم لتغييره.', 'ስም ክትቅይር ኣብ ስም ክልተ ጊዜ ጠውቕ።'],

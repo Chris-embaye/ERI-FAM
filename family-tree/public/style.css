@@ -834,3 +834,4 @@ html.easy .feed-grid{grid-template-columns:minmax(0,720px)}html.easy .side-right
 .ev.flash{animation:flash 2.4s ease-out}
 @keyframes flash{0%,40%{box-shadow:0 0 0 3px var(--pri)}100%{box-shadow:none}}
 @media (prefers-reduced-motion:reduce){.ev.flash{animation:none;box-shadow:0 0 0 3px var(--pri)}}
+.share-lang{display:flex;align-items:center;gap:8px;margin:8px 0}.share-lang select{width:auto;min-width:120px}

@@ -76,7 +76,7 @@ async function openProfile(userId) {
     };
     actions.append(h('button', { onclick: () => f.click() }, ic('image'), h('span', {}, t('edit_photo'))), f,
       h('button', { onclick: () => cf.click() }, ic('image'), h('span', {}, u.cover ? 'Change cover' : 'Add cover photo')), cf,
-      shareButton({ heading: 'Share my profile', title: u.name, text: `Find ${u.name} on Eri-Fam:`, url: appLink('user', u.id), note: 'People can open it after signing in. What they see follows your privacy settings.' }),
+      shareButton({ heading: 'Share my profile', title: u.name, kind: 'profile', data: { name: u.name }, url: appLink('user', u.id), note: 'People can open it after signing in. What they see follows your privacy settings.' }),
       h('button', { onclick: () => showView('settings') }, t('settings')));
   } else {
     if (r.canMessage) actions.append(h('button', { onclick: () => openChatWith(u) }, ic('chat'), h('span', {}, t('message'))));

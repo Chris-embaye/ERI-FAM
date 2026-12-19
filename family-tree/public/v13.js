@@ -16,19 +16,57 @@
 
 const appLink = (key, id) => `${location.origin}/?${key}=${encodeURIComponent(id)}`;
 
-// opts: { title, text, url, note }
+// ---- the message that is sent: the person chooses its language (English, Arabic or Tigrinya) ----
+const SHARE_LANGS = [['en', 'English'], ['ar', 'العربية'], ['ti', 'ትግርኛ']];
+const dateIn = (lang, ymd) => { // format a calendar date in the chosen language (keeps the person's calendar choice)
+  const keep = LANG; LANG = lang;
+  try { return fmtDate(new Date(ymd + 'T00:00'), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }); } finally { LANG = keep; }
+};
+const SHARE_MSG = {
+  event: {
+    en: d => `${d.title} — ${dateIn('en', d.date)}${d.time ? ' at ' + d.time : ''}${d.place ? ', ' + d.place : ''}. Join us on Eri-Fam:`,
+    ar: d => `${d.title} — ${dateIn('ar', d.date)}${d.time ? ' الساعة ' + d.time : ''}${d.place ? '، ' + d.place : ''}. انضمّوا إلينا على Eri-Fam:`,
+    ti: d => `${d.title} — ${dateIn('ti', d.date)}${d.time ? ' ሰዓት ' + d.time : ''}${d.place ? '፣ ' + d.place : ''}። ኣብ Eri-Fam ምሳና ተሓበሩ:`,
+  },
+  group: {
+    en: d => `Join the group “${d.name}” on Eri-Fam:`,
+    ar: d => `انضمّوا إلى مجموعة «${d.name}» على Eri-Fam:`,
+    ti: d => `ኣብ Eri-Fam ናብ ጉጅለ «${d.name}» ተሓበሩ:`,
+  },
+  memorial: {
+    en: d => `Remembering ${d.name} (${d.born || '?'} – ${d.died}) on Eri-Fam:`,
+    ar: d => `نتذكّر ${d.name} (${d.born || '؟'} – ${d.died}) على Eri-Fam:`,
+    ti: d => `${d.name} (${d.born || '?'} – ${d.died}) ኣብ Eri-Fam ንዝክሮ:`,
+  },
+  profile: {
+    en: d => `Find ${d.name} on Eri-Fam:`,
+    ar: d => `ابحثوا عن ${d.name} على Eri-Fam:`,
+    ti: d => `${d.name} ኣብ Eri-Fam ርከቡ:`,
+  },
+};
+const shareText = (kind, data, lang) => (SHARE_MSG[kind][lang] || SHARE_MSG[kind].en)(data);
+const shareLang = () => { const s = localStorage.getItem('shareLang'); return SHARE_LANGS.some(l => l[0] === s) ? s : (SHARE_LANGS.some(l => l[0] === LANG) ? LANG : 'en'); };
+
+// opts: { heading, title, kind, data, url, note }  (kind + data build the message in the chosen language)
 function shareSheet(opts) {
-  const msg = `${opts.text}\n${opts.url}`;
+  let lang = shareLang();
+  const text = () => shareText(opts.kind, opts.data, lang);
+  const preview = h('div', { class: 'muted', 'data-notr': '', dir: 'auto' }, text());
+  const wa = h('a', { class: 'btn-like', href: '#', target: '_blank', rel: 'noopener noreferrer' }, ic('whatsapp'), h('span', {}, 'WhatsApp'));
+  const paint = () => { preview.textContent = text(); wa.href = 'https://wa.me/?text=' + encodeURIComponent(`${text()}\n${opts.url}`); };
+  const sel = h('select', { 'aria-label': 'Message language' }, ...SHARE_LANGS.map(([c, n]) => h('option', { value: c, 'data-notr': '' }, n)));
+  sel.value = lang; sel.onchange = () => { lang = sel.value; localStorage.setItem('shareLang', lang); paint(); };
   const copy = async () => { try { await navigator.clipboard.writeText(opts.url); toast('Link copied.'); } catch (_) { toast(opts.url); } };
   const native = async () => {
-    try { await navigator.share({ title: opts.title, text: opts.text, url: opts.url }); closeModal(); }
+    try { await navigator.share({ title: opts.title, text: text(), url: opts.url }); closeModal(); }
     catch (e) { if (e && e.name !== 'AbortError') toast('Sharing is not available here. Copy the link instead.'); }
   };
   const row = h('div', { class: 'acts share-acts' },
     ...(navigator.share ? [h('button', { type: 'button', class: 'primary', onclick: native }, ic('share'), h('span', {}, 'Share…'))] : []),
-    h('button', { type: 'button', onclick: copy }, ic('link'), h('span', {}, 'Copy link')),
-    h('a', { class: 'btn-like', href: 'https://wa.me/?text=' + encodeURIComponent(msg), target: '_blank', rel: 'noopener noreferrer' }, ic('whatsapp'), h('span', {}, 'WhatsApp')));
-  openModal(h('h3', {}, opts.heading || 'Share'), h('div', { class: 'share-preview' }, h('b', {}, opts.title), h('div', { class: 'muted' }, opts.text)),
+    h('button', { type: 'button', onclick: copy }, ic('link'), h('span', {}, 'Copy link')), wa);
+  paint();
+  openModal(h('h3', {}, opts.heading || 'Share'), h('div', { class: 'share-preview' }, h('b', { 'data-notr': '' }, opts.title), preview),
+    h('label', { class: 'share-lang' }, h('span', {}, 'Message language'), sel),
     h('input', { readonly: 'readonly', value: opts.url, 'aria-label': 'Link', onfocus: e => e.target.select() }),
     opts.note ? h('p', { class: 'muted', style: 'margin:6px 0' }, opts.note) : null, row,
     h('div', { class: 'acts' }, h('button', { type: 'button', onclick: closeModal }, t('cancel'))));

@@ -485,7 +485,7 @@ function renderEvent(e) {
   card.append(eventDateBox(e.date), h('div', { class: 'grow' },
     h('b', {}, e.title), h('small', {}, [e.time, e.place].filter(Boolean).join(' · ') || ' '),
     e.description && h('div', {}, e.description), who, h('small', {}, `Created by ${e.author.name}`), rsvp,
-    shareButton({ ghost: true, heading: 'Share this event', title: e.title, text: `${e.title} — ${new Date(e.date + 'T00:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}${e.time ? ' at ' + e.time : ''}${e.place ? ', ' + e.place : ''}. Join us on Eri-Fam:`, url: appLink('event', e.id), note: 'Only people in your family tree can open this event.' }),
+    shareButton({ ghost: true, heading: 'Share this event', title: e.title, kind: 'event', data: { title: e.title, date: e.date, time: e.time, place: e.place }, url: appLink('event', e.id), note: 'Only people in your family tree can open this event.' }),
     e.mine && h('button', { class: 'ghost-btn', style: 'align-self:flex-start;margin-top:6px', onclick: async () => { if (confirm('Delete this event?')) { await act(() => api('DELETE', '/api/events/' + e.id)); card.remove(); } } }, t('delete'))));
   paint();
   return card;
@@ -521,7 +521,7 @@ async function openMemorial(personId) {
   body.replaceChildren(
     h('div', { class: 'card memorial' }, h('div', { class: 'flame' }, ic('candle')), h('h1', {}, p.name),
       h('div', { class: 'years' }, `${p.birthYear || '?'} – ${p.deathYear}`), p.birthPlace && h('div', { class: 'muted' }, p.birthPlace),
-      p.notes && h('p', {}, p.notes), h('div', {}, candle, shareButton({ heading: 'Share this memorial page', title: p.name, text: `Remembering ${p.name} (${p.birthYear || '?'} – ${p.deathYear}) on Eri-Fam:`, url: appLink('memorial', p.id), note: 'Only people in your family tree can open this page.' })), count),
+      p.notes && h('p', {}, p.notes), h('div', {}, candle, shareButton({ heading: 'Share this memorial page', title: p.name, kind: 'memorial', data: { name: p.name, born: p.birthYear, died: p.deathYear }, url: appLink('memorial', p.id), note: 'Only people in your family tree can open this page.' })), count),
     h('h3', {}, 'Tributes & memories'), memForm,
     ...(r.memories.length ? r.memories.map(m => h('div', { class: 'card mem' }, m.text, m.photo && h('img', { src: m.photo, alt: 'Memory photo', loading: 'lazy' }), h('small', {}, `${m.author} · ${when(m.ts)}`))) : [h('p', { class: 'muted' }, 'Be the first to share a memory.')]),
     h('button', { class: 'ghost-btn', style: 'margin-top:12px', onclick: () => { pendingSelect = p.id; showView('tree'); } }, '← Back to the family tree'));

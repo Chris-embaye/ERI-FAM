@@ -412,7 +412,7 @@ async function openGroup(id) {
   else {
     if (g.role !== 'owner') actions.append(h('button', { onclick: async () => { if (confirm('Leave this group?') && await act(() => api('POST', `/api/groups/${id}/leave`))) showView('groups'); } }, 'Leave group'));
     actions.append(h('button', { onclick: () => openInvite(g) }, ic('plus'), h('span', {}, 'Invite')));
-    if (g.privacy !== 'private') actions.append(shareButton({ heading: 'Share this group', title: g.name, text: `Join the group “${g.name}” on Eri-Fam:`, url: appLink('group', id) }));
+    if (g.privacy !== 'private') actions.append(shareButton({ heading: 'Share this group', title: g.name, kind: 'group', data: { name: g.name }, url: appLink('group', id) }));
     if (admin) actions.append(h('button', { onclick: () => openEditGroup(g, refresh) }, ic('edit'), h('span', {}, 'Edit')));
     if (g.owner && !(g.place && g.memberCount > 1)) actions.append(h('button', { class: 'danger', onclick: async () => { if (confirm('Delete this group and all its posts?') && await act(() => api('DELETE', `/api/groups/${id}`))) showView('groups'); } }, 'Delete group'));
   }
