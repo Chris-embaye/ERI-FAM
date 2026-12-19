@@ -10,6 +10,7 @@ function initSocial() {
   if (window.initV6) initV6();
   if (window.initV8) initV8();
   if (window.initV9) initV9();
+  if (window.initV13) initV13();
   if ('IntersectionObserver' in window) new IntersectionObserver(es => { if (es[0].isIntersecting) $('more-posts').click(); }, { rootMargin: '300px' }).observe($('more-posts'));
   $('m-groups').onclick = () => { $('menu').classList.add('hidden'); showView('groups'); };
   $('m-explore').onclick = () => { $('menu').classList.add('hidden'); showView('explore'); };
@@ -47,12 +48,13 @@ function richText(text, mentions = []) {
 }
 
 // ---------- full-screen photo viewer ----------
-function openLightbox(urls, i = 0) {
+function openLightbox(urls, i = 0, opts = {}) {
   const img = h('img', { alt: '' }), close = () => { document.removeEventListener('keydown', key); box.remove(); };
   const show = n => { i = (n + urls.length) % urls.length; img.src = urls[i]; };
   const key = e => { if (e.key === 'Escape') close(); else if (e.key === 'ArrowRight') show(i + 1); else if (e.key === 'ArrowLeft') show(i - 1); };
   const box = h('div', { class: 'lightbox', role: 'dialog', 'aria-modal': 'true', onclick: e => { if (e.target === box) close(); } }, img,
     h('button', { class: 'lb-x', type: 'button', 'aria-label': 'Close', onclick: close }, ic('x')),
+    ...(opts.share ? [h('button', { class: 'lb-x lb-share', type: 'button', 'aria-label': 'Share photo', onclick: () => sharePicture(urls[i], 'eri-fam-photo') }, ic('share'))] : []),
     ...(urls.length > 1 ? [h('button', { class: 'lb-n prev', type: 'button', 'aria-label': 'Previous', onclick: () => show(i - 1) }, '‹'), h('button', { class: 'lb-n next', type: 'button', 'aria-label': 'Next', onclick: () => show(i + 1) }, '›')] : []));
   document.addEventListener('keydown', key); document.body.append(box); show(i);
 }
@@ -136,7 +138,7 @@ function followButton(u, isFollowing, onChange) {
 }
 function mediaGrid(p) {
   const n = p.photos.length; if (!n) return null;
-  return h('div', { class: 'media-grid n' + Math.min(n, 4) }, ...p.photos.slice(0, 4).map((u, i) => h('button', { type: 'button', class: 'mg', 'aria-label': 'Open photo', onclick: () => openLightbox(p.photos, i) },
+  return h('div', { class: 'media-grid n' + Math.min(n, 4) }, ...p.photos.slice(0, 4).map((u, i) => h('button', { type: 'button', class: 'mg', 'aria-label': 'Open photo', onclick: () => openLightbox(p.photos, i, { share: p.mine || !!p.canShare }) },
     h('img', { src: u, alt: '', loading: 'lazy' }), n > 4 && i === 3 ? h('span', { class: 'more' }, '+' + (n - 3)) : null)));
 }
 function renderPost(p, { onRemove } = {}) {
@@ -410,6 +412,7 @@ async function openGroup(id) {
   else {
     if (g.role !== 'owner') actions.append(h('button', { onclick: async () => { if (confirm('Leave this group?') && await act(() => api('POST', `/api/groups/${id}/leave`))) showView('groups'); } }, 'Leave group'));
     actions.append(h('button', { onclick: () => openInvite(g) }, ic('plus'), h('span', {}, 'Invite')));
+    if (g.privacy !== 'private') actions.append(shareButton({ heading: 'Share this group', title: g.name, text: `Join the group “${g.name}” on Eri-Fam:`, url: appLink('group', id) }));
     if (admin) actions.append(h('button', { onclick: () => openEditGroup(g, refresh) }, ic('edit'), h('span', {}, 'Edit')));
     if (g.owner && !(g.place && g.memberCount > 1)) actions.append(h('button', { class: 'danger', onclick: async () => { if (confirm('Delete this group and all its posts?') && await act(() => api('DELETE', `/api/groups/${id}`))) showView('groups'); } }, 'Delete group'));
   }

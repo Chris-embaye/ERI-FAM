@@ -202,3 +202,17 @@ Whenever someone adds a photo or video (to a post, a story or a chat), an editor
 - **Video clean-up (needs `ffmpeg`).** When `ffmpeg` is installed (the Dockerfile installs it), every uploaded video is re-encoded on the server to a 1280-pixel-wide H.264/AAC MP4 with the faststart flag, cut at 60 seconds, and stripped of all metadata (GPS position, device, titles). Phones can upload up to **80 MB**; the stored result must be **20 MB or less**, otherwise the upload is refused with a message. One video is processed at a time so a few uploads cannot use up the server's CPU. Set `VIDEO_TRANSCODE=0` to turn it off; without `ffmpeg` the app falls back to the old behaviour (20 MB, stored as sent, metadata not removed).
 - **Several administrators.** `ADMIN_EMAIL` may now list more than one address, separated by commas (`a@example.com,b@example.com`). Each of them sees the Moderation page and receives the report alerts. Administrators cannot suspend each other.
 - Tests: `node test-video.js` (skipped if `ffmpeg` is missing) and `node test-admins.js`.
+
+## v14 — Share buttons everywhere
+
+One Share window (`public/v13.js`) now offers **Share…** (the phone's own menu: WhatsApp, Messages, Telegram and so on), **Copy link** and **WhatsApp**. It is on:
+
+| Where | What is shared | Who can open it |
+|---|---|---|
+| Family event | title, date, place + link | people in the same family tree |
+| Public group (members) | group name + link | anyone signed in; private groups have no Share button |
+| Memorial page | name, years + link | people in the same family tree |
+| My profile | name + link | anyone signed in, limited by your privacy settings |
+| Photo (tree album, and post photos you may share) | the **picture file** on phones that allow it, otherwise it is saved to the device | whoever you send it to |
+
+Links look like `/?event=<id>`, `/?group=<id>`, `/?user=<id>`, `/?memorial=<id>`. A link opened before sign-in is remembered for that tab and opens right after sign-in or sign-up. Link previews for these are the generic Eri-Fam card, so no names leak into WhatsApp previews. The message text that is sent is always English; the sheet itself is in the person's language. Test: `node test-share.js`; the browser behaviour was checked with Playwright.

@@ -825,3 +825,12 @@ html.easy .feed-grid{grid-template-columns:minmax(0,720px)}html.easy .side-right
 .ed-emoji{display:grid;grid-template-columns:repeat(auto-fill,minmax(42px,1fr));gap:4px}
 .ed-emoji button{all:unset;cursor:pointer;font-size:26px;text-align:center;padding:5px;border-radius:10px}
 .ed-emoji button:hover{background:var(--soft)}
+
+/* v13: share window and deep links */
+.lb-share{inset-inline-end:62px}
+.share-preview{background:var(--soft);border-radius:10px;padding:10px 12px;margin:8px 0;overflow-wrap:anywhere}
+.share-acts{flex-wrap:wrap}
+.share-acts .btn-like{display:inline-flex;align-items:center;gap:6px}
+.ev.flash{animation:flash 2.4s ease-out}
+@keyframes flash{0%,40%{box-shadow:0 0 0 3px var(--pri)}100%{box-shadow:none}}
+@media (prefers-reduced-motion:reduce){.ev.flash{animation:none;box-shadow:0 0 0 3px var(--pri)}}

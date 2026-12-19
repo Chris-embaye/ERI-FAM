@@ -634,6 +634,19 @@ const PHRASES = [
   // ---------- v13 video ----------
   ['Video is too large (max 80 MB).', 'الفيديو كبير جدًا (الحد الأقصى 80 ميغابايت).', 'ቪድዮ ዓቢ እዩ (ዝለዓለ 80 MB)።'],
   ['That video could not be read. Try another one.', 'تعذّرت قراءة هذا الفيديو. جرّب فيديو آخر.', 'እዚ ቪድዮ ክነበብ ኣይተኻኣለን። ካልእ ፈትን።'],
+  // ---------- v14 share ----------
+  ['Share this event', 'مشاركة هذه المناسبة', 'ነዚ ኩነት ኣካፍል'],
+  ['Share this memorial page', 'مشاركة صفحة التأبين هذه', 'ነዚ ናይ ዝክሪ ገጽ ኣካፍል'],
+  ['Share this group', 'مشاركة هذه المجموعة', 'ነዛ ጉጅለ ኣካፍል'],
+  ['Share my profile', 'مشاركة ملفي الشخصي', 'ፕሮፋይለይ ኣካፍል'],
+  ['Share photo', 'مشاركة الصورة', 'ስእሊ ኣካፍል'],
+  ['Only people in your family tree can open this event.', 'يمكن فقط للأشخاص في شجرة عائلتك فتح هذه المناسبة.', 'ኣብ ኦም ቤተሰብካ ዘለዉ ሰባት ጥራይ እዚ ኩነት ክኸፍቱ ይኽእሉ።'],
+  ['Only people in your family tree can open this page.', 'يمكن فقط للأشخاص في شجرة عائلتك فتح هذه الصفحة.', 'ኣብ ኦም ቤተሰብካ ዘለዉ ሰባት ጥራይ እዚ ገጽ ክኸፍቱ ይኽእሉ።'],
+  ['People can open it after signing in. What they see follows your privacy settings.', 'يمكن للناس فتحه بعد تسجيل الدخول. وما يرونه يتبع إعدادات الخصوصية لديك.', 'ሰባት ድሕሪ ምእታው ክኸፍትዎ ይኽእሉ። ዝርእይዎ ድማ ኣብ ቅጥዒ ምስጢራዊነትካ ዝተመርኮሰ እዩ።'],
+  ['Sharing is not available here. Copy the link instead.', 'المشاركة غير متاحة هنا. انسخ الرابط بدلًا من ذلك.', 'ምክፋል ኣብዚ ኣይርከብን እዩ። ኣብ ክንዲኡ ሊንክ ቀድሕ።'],
+  ['Photo saved to your device.', 'تم حفظ الصورة على جهازك.', 'ስእሊ ኣብ መሳርሒኻ ተዓቂቡ።'],
+  ['That photo could not be shared.', 'تعذّرت مشاركة هذه الصورة.', 'እቲ ስእሊ ክካፈል ኣይተኻኣለን።'],
+  ['That event was not found. It may be in another family’s tree.', 'لم يتم العثور على هذه المناسبة. ربما هي في شجرة عائلة أخرى.', 'እቲ ኩነት ኣይተረኽበን። ኣብ ኦም ካልእ ቤተሰብ ክኸውን ይኽእል።'],
   // ---------- tree editing ----------
   ['Drag a person onto another to connect them.', 'اسحب شخصًا وأفلته على آخر لربطهما.', 'ሰብ ናብ ካልእ ስሒብካ ኣንብር፡ ንምትእስሳር።'],
   ['Double-click a name to rename it.', 'انقر مرتين على اسم لتغييره.', 'ስም ክትቅይር ኣብ ስም ክልተ ጊዜ ጠውቕ።'],

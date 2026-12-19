@@ -179,7 +179,7 @@ async function renderMemories(p, adding) {
   const id = p.id;
   api('GET', `/api/people/${id}/photos`).then(ph => {
     if (selectedId !== id) return;
-    $('photo-grid').replaceChildren(...ph.map(x => h('img', { src: x.url, alt: x.caption || 'Photo', loading: 'lazy', onclick: () => openModal(h('img', { class: 'light-img', src: x.url, alt: '' }), h('p', { class: 'muted' }, `${x.author} · ${when(x.ts)}${x.caption ? ' — ' + x.caption : ''}`)) })));
+    $('photo-grid').replaceChildren(...ph.map(x => h('img', { src: x.url, alt: x.caption || 'Photo', loading: 'lazy', onclick: () => openModal(h('img', { class: 'light-img', src: x.url, alt: '' }), h('p', { class: 'muted' }, `${x.author} · ${when(x.ts)}${x.caption ? ' — ' + x.caption : ''}`), h('div', { class: 'acts' }, h('button', { type: 'button', onclick: () => sharePicture(x.url, x.caption || 'family-photo') }, ic('share'), h('span', {}, 'Share photo')), h('button', { type: 'button', onclick: closeModal }, t('cancel')))) })));
   }).catch(() => {});
   const list = await api('GET', `/api/people/${id}/memories`).catch(() => []);
   if (selectedId !== id) return;
@@ -472,7 +472,7 @@ function eventDateBox(date) {
   return h('div', { class: 'ev-date' }, h('small', {}, fmtDate(d, { month: 'short' })), h('div', { style: 'font-size:1.4rem' }, String(calDay(d))));
 }
 function renderEvent(e) {
-  const card = h('div', { class: 'card ev' + (e.past ? ' past' : '') });
+  const card = h('div', { class: 'card ev' + (e.past ? ' past' : ''), 'data-event': e.id });
   const rsvp = h('div', { class: 'acts' });
   const paint = () => {
     rsvp.replaceChildren(...['yes', 'maybe', 'no'].map(s => h('button', { style: e.rsvp === s ? 'background:var(--pri);color:#fff' : '', onclick: async () => {
@@ -485,6 +485,7 @@ function renderEvent(e) {
   card.append(eventDateBox(e.date), h('div', { class: 'grow' },
     h('b', {}, e.title), h('small', {}, [e.time, e.place].filter(Boolean).join(' · ') || ' '),
     e.description && h('div', {}, e.description), who, h('small', {}, `Created by ${e.author.name}`), rsvp,
+    shareButton({ ghost: true, heading: 'Share this event', title: e.title, text: `${e.title} — ${new Date(e.date + 'T00:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}${e.time ? ' at ' + e.time : ''}${e.place ? ', ' + e.place : ''}. Join us on Eri-Fam:`, url: appLink('event', e.id), note: 'Only people in your family tree can open this event.' }),
     e.mine && h('button', { class: 'ghost-btn', style: 'align-self:flex-start;margin-top:6px', onclick: async () => { if (confirm('Delete this event?')) { await act(() => api('DELETE', '/api/events/' + e.id)); card.remove(); } } }, t('delete'))));
   paint();
   return card;
@@ -520,7 +521,7 @@ async function openMemorial(personId) {
   body.replaceChildren(
     h('div', { class: 'card memorial' }, h('div', { class: 'flame' }, ic('candle')), h('h1', {}, p.name),
       h('div', { class: 'years' }, `${p.birthYear || '?'} – ${p.deathYear}`), p.birthPlace && h('div', { class: 'muted' }, p.birthPlace),
-      p.notes && h('p', {}, p.notes), h('div', {}, candle), count),
+      p.notes && h('p', {}, p.notes), h('div', {}, candle, shareButton({ heading: 'Share this memorial page', title: p.name, text: `Remembering ${p.name} (${p.birthYear || '?'} – ${p.deathYear}) on Eri-Fam:`, url: appLink('memorial', p.id), note: 'Only people in your family tree can open this page.' })), count),
     h('h3', {}, 'Tributes & memories'), memForm,
     ...(r.memories.length ? r.memories.map(m => h('div', { class: 'card mem' }, m.text, m.photo && h('img', { src: m.photo, alt: 'Memory photo', loading: 'lazy' }), h('small', {}, `${m.author} · ${when(m.ts)}`))) : [h('p', { class: 'muted' }, 'Be the first to share a memory.')]),
     h('button', { class: 'ghost-btn', style: 'margin-top:12px', onclick: () => { pendingSelect = p.id; showView('tree'); } }, '← Back to the family tree'));
