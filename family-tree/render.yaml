@@ -1,0 +1,33 @@
+# Render Blueprint — one click deploy:  https://render.com  →  New  →  Blueprint  →  pick this repo.
+# Uses a persistent disk, so the default file storage survives restarts.
+# (For a real database instead, add DATABASE_URL in the dashboard and remove the disk — see README.)
+services:
+  - type: web
+    name: eri-fam
+    runtime: docker
+    rootDir: family-tree
+    plan: starter              # persistent disks need a paid plan
+    healthCheckPath: /healthz
+    disk:
+      name: eri-fam-data
+      mountPath: /data
+      sizeGB: 2
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATA_DIR
+        value: /data
+      - key: TRUST_PROXY
+        value: "1"
+      - key: BASE_URL            # set to your public address, e.g. https://eri-fam.onrender.com
+        sync: false
+      - key: SMTP_URL            # e.g. smtps://user:password@smtp.provider.com:465
+        sync: false
+      - key: MAIL_FROM           # e.g. Eri-Fam <hello@yourdomain.com>
+        sync: false
+      - key: VAPID_SUBJECT       # mailto:you@yourdomain.com
+        sync: false
+      - key: ADMIN_EMAIL         # the account that can use the Moderation page
+        sync: false
+      - key: DATABASE_URL        # optional: Postgres/Supabase connection string (see DEPLOY.md)
+        sync: false
