@@ -768,3 +768,5 @@ html.easy .feed-grid{grid-template-columns:minmax(0,720px)}html.easy .side-right
 /* the first button in a row is the main one by default; explicit classes win */
 .acts button.ghost-btn:first-child{background:var(--card);color:var(--tx);border-color:var(--line)}
 .acts button.primary{background:var(--pri);color:var(--on-pri);border-color:var(--pri)}
+
+.stats + .stats{margin-top:10px}

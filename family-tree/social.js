@@ -120,6 +120,7 @@ module.exports = function register(ctx) {
   function mergeTrees(keepTreeId, dropTreeId) {
     db.people.forEach(p => { if (p.treeId === dropTreeId) p.treeId = keepTreeId; });
     db.memories.forEach(m => { if (m.treeId === dropTreeId) m.treeId = keepTreeId; });
+    (db.mystery || []).forEach(m => { if (m.treeId === dropTreeId) m.treeId = keepTreeId; });
     db.users.forEach(u => { if (u.treeId === dropTreeId) u.treeId = keepTreeId; });
     db.trees = db.trees.filter(t => t.id !== dropTreeId);
     save();
@@ -426,11 +427,11 @@ module.exports = function register(ctx) {
   route('POST', '/api/messages/:uid', async (req, res, { user, params, body }) => {
     if (!canChat(user, params.uid)) return send(res, 403, { error: 'You can only chat with family and connections.' });
     const text = clean(body.text, 2000);
+    const recent = db.messages.filter(m => m.from === user.id && Date.now() - m.ts < 60e3).length;
+    if (recent >= 30) return send(res, 429, { error: 'Slow down a little.' });
     const aud = body.audio && ctx.takeAudio ? ctx.takeAudio(user, body.audio, body.audioDur) : null;
     if (aud && aud.error) return send(res, 400, aud);
     if (!text && !aud) return send(res, 400, { error: 'Message is empty.' });
-    const recent = db.messages.filter(m => m.from === user.id && Date.now() - m.ts < 60e3).length;
-    if (recent >= 30) return send(res, 429, { error: 'Slow down a little.' });
     const m = { id: uid(), from: user.id, to: params.uid, text, ts: Date.now(), read: false, ...(aud ? { audio: aud } : {}) };
     db.messages.push(m); save();
     if (ctx.push) ctx.push(params.uid, { type: 'message', from: user.id, name: user.name, pref: ctx.notifPref(params.uid, 'message') });
@@ -520,7 +521,7 @@ module.exports = function register(ctx) {
     const type = { png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp' }[path.extname(params.file).slice(1)];
     const buf = await files.get(params.file);
     if (!buf) return send(res, 404, { error: 'Not found.' });
-    res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'private, max-age=86400', 'Content-Length': buf.length });
+    res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'private, max-age=604800', 'Content-Length': buf.length });
     res.end(buf);
   }, true, true);
 

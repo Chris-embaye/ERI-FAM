@@ -191,14 +191,15 @@ async function renderMemories(p, adding) {
 }
 const readFile = file => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file); });
 // shrink big photos in the browser before upload
-async function shrinkImage(file, max = 1600) {
+// Phone photos are often 4–8 MB. Anything over ~500 KB is re-drawn at most 1280 px wide, which looks the same on a phone screen and loads far faster on slow connections.
+async function shrinkImage(file, max = 1280) {
   const src = await readFile(file);
-  if (file.size < 1.2e6 && file.type !== 'image/gif') return src;
+  if (file.size < 5e5 && file.type !== 'image/gif') return src;
   const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
   const k = Math.min(1, max / Math.max(img.width, img.height));
   const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
   c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-  return c.toDataURL('image/jpeg', 0.82);
+  return c.toDataURL('image/jpeg', 0.8);
 }
 async function submitMemory(e) {
   e.preventDefault();

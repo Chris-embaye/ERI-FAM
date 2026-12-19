@@ -10,7 +10,7 @@ module.exports = function register(ctx) {
   // ======================================================================
   // Place communities: one public group per village / town / city, created by whoever arrives first
   // ======================================================================
-  const keyOf = p => (p.countryCode + '|' + p.name).toLowerCase();
+  const keyOf = p => (p.countryCode + '|' + p.name + '|' + (p.region || '')).toLowerCase();
   const groupOf = p => db.groups.find(g => g.placeKey === keyOf(p));
   const shape = (p, user) => { const g = groupOf(p); return { name: p.name, region: p.region, country: p.country, countryCode: p.countryCode, label: p.label, groupId: g ? g.id : null, members: g ? g.members.length : 0, joined: !!(g && g.members.includes(user.id)) }; };
   const MAX_PLACE_GROUPS = 25;
@@ -38,11 +38,12 @@ module.exports = function register(ctx) {
 
   route('POST', '/api/places/community', async (req, res, { user, body }) => {
     if (user.verified === false) return send(res, 403, { error: 'Please verify your email first (check your inbox).' });
-    const name = clean(body.name, 80), cc = String(body.countryCode || '').toUpperCase().slice(0, 2);
-    const p = searchPlaces(name, { country: cc || null, kind: 'place', limit: 15 }).find(h => h.name === name && (!cc || h.countryCode === cc));
+    const name = clean(body.name, 80), cc = String(body.countryCode || '').toUpperCase().slice(0, 2), region = clean(body.region, 80);
+    const p = searchPlaces(name, { country: cc || null, kind: 'place', limit: 15 }).find(h => h.name === name && (!cc || h.countryCode === cc) && (!region || h.region === region));
     if (!p) return send(res, 400, { error: 'Choose a place from the list.' });
     let g = groupOf(p), created = false;
     if (g && g.members.includes(user.id)) return send(res, 200, { id: g.id, name: g.name, memberCount: g.members.length, created: false });
+    if (g && g.privacy !== 'public') return send(res, 403, { error: 'This community is private. Ask to join it from the Groups page.' });
     if (db.groups.filter(x => x.placeKey && x.members.includes(user.id)).length >= MAX_PLACE_GROUPS) return send(res, 400, { error: 'You are in too many place communities already.' });
     if (!g) {
       g = { id: uid(), name: p.label, description: `People from, or connected to, ${p.label}.`, privacy: 'public', ownerId: user.id, admins: [], members: [user.id], pending: [], invited: [], ts: Date.now(),
@@ -69,8 +70,18 @@ module.exports = function register(ctx) {
     return null;
   };
   const pendingOf = userId => db.uploads.filter(u => u.userId === userId);
+  // uploads still arriving count against the same cap, so parallel requests cannot get around it
+  const inflight = new Map();
+  ctx.reserveUpload = (userId, res) => {
+    const n = inflight.get(userId) || 0;
+    if (pendingOf(userId).length + n >= 30) return false;
+    inflight.set(userId, n + 1);
+    let done = false;
+    res.on('close', () => { if (done) return; done = true; const c = (inflight.get(userId) || 1) - 1; if (c > 0) inflight.set(userId, c); else inflight.delete(userId); });
+    return true;
+  };
   route('POST', '/api/upload/audio', async (req, res, { user }) => {
-    if (pendingOf(user.id).length >= 30) { req.resume(); return send(res, 429, { error: 'Too many unused uploads. Post or remove some first.' }); }
+    if (!ctx.reserveUpload(user.id, res)) { req.resume(); return send(res, 429, { error: 'Too many unused uploads. Post or remove some first.' }); }
     if (Number(req.headers['content-length'] || 0) > AUDIO_MAX) { req.resume(); return send(res, 413, { error: 'Voice note is too large (max 5 MB).' }); }
     const chunks = []; let size = 0, tooBig = false;
     await new Promise(resolve => {
@@ -101,7 +112,7 @@ module.exports = function register(ctx) {
     const gm = !dm && db.groupMessages.find(m => m.audio && m.audio.file === f);
     const post = !dm && !gm && db.posts.find(p => p.audio && p.audio.file === f);
     const ok = db.uploads.some(u => u.file === f && u.userId === user.id)
-      || (dm && (dm.from === user.id || dm.to === user.id))
+      || (dm && (dm.from === user.id || dm.to === user.id) && ctx.canChat(user, dm.from === user.id ? dm.to : dm.from))
       || (gm && (() => { const g = db.groups.find(x => x.id === gm.groupId); return !!g && g.members.includes(user.id) && !ctx.isBlocked(user.id, gm.authorId); })())
       || (post && ctx.canSeePost(user, post));
     if (!ok) return send(res, 404, { error: 'Not found.' });
@@ -110,7 +121,7 @@ module.exports = function register(ctx) {
     const mime = (audioType(buf) || { mime: 'application/octet-stream' }).mime, m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
     const head = { 'Content-Type': mime, 'Accept-Ranges': 'bytes', 'Cache-Control': 'private, max-age=86400' };
     if (m && (m[1] || m[2])) {
-      const a = m[1] === '' ? buf.length - Number(m[2]) : Number(m[1]), b = m[1] === '' || m[2] === '' ? buf.length - 1 : Math.min(Number(m[2]), buf.length - 1);
+      const a = m[1] === '' ? Math.max(0, buf.length - Number(m[2])) : Number(m[1]), b = m[1] === '' || m[2] === '' ? buf.length - 1 : Math.min(Number(m[2]), buf.length - 1);
       if (!(a >= 0 && a <= b && a < buf.length)) { res.writeHead(416, { 'Content-Range': `bytes */${buf.length}` }); return res.end(); }
       res.writeHead(206, { ...head, 'Content-Range': `bytes ${a}-${b}/${buf.length}`, 'Content-Length': b - a + 1 }); return res.end(buf.subarray(a, b + 1));
     }
@@ -141,11 +152,12 @@ module.exports = function register(ctx) {
     if (user.verified === false) return send(res, 403, { error: 'Please verify your email first (check your inbox).' });
     if (!body.photo) return send(res, 400, { error: 'Add the photo first.' });
     if (db.mystery.filter(m => m.authorId === user.id && m.status === 'open').length >= MAX_OPEN) return send(res, 400, { error: 'You have 5 photos waiting for names. Confirm or remove one first.' });
-    if (db.mystery.filter(m => m.authorId === user.id && Date.now() - m.ts < 864e5).length >= PER_DAY) return send(res, 429, { error: 'You are posting very quickly. Try again tomorrow.' });
+    user.mysteryLog = (user.mysteryLog || []).filter(t => Date.now() - t < 864e5);   // deleting a photo does not give the quota back
+    if (user.mysteryLog.length >= PER_DAY) return send(res, 429, { error: 'You are posting very quickly. Try again tomorrow.' });
     const r = await saveImage(body.photo);
     if (r.error) return send(res, 400, r);
     const m = { id: uid(), treeId: user.treeId, authorId: user.id, photo: r.file, caption: clean(body.caption, 300), year: yearOrNull(body.year), place: clean(body.place, 100), status: 'open', ts: Date.now(), guesses: [] };
-    db.mystery.push(m);
+    db.mystery.push(m); user.mysteryLog.push(Date.now());
     for (const u of db.users) if (u.treeId === user.treeId && u.id !== user.id && !isBlocked(u.id, user.id)) notify(u.id, 'family', `${user.name} needs help naming someone in an old photo.`, 'family');
     save(); send(res, 200, fmtMystery(m, user));
   });
@@ -174,6 +186,7 @@ module.exports = function register(ctx) {
   route('POST', '/api/mystery/:id/solve', async (req, res, { user, params, body }) => {
     const m = mine(user, params.id);
     if (!m || m.authorId !== user.id) return send(res, 404, { error: 'Not found.' });
+    if (m.status !== 'open') return send(res, 400, { error: 'This photo is already named.' });
     const g = body.guessId ? m.guesses.find(x => x.id === body.guessId) : null;
     const name = g ? g.name : clean(body.name, 80);
     if (!name) return send(res, 400, { error: 'Choose the right name.' });
@@ -191,6 +204,7 @@ module.exports = function register(ctx) {
   route('POST', '/api/mystery/:id/reopen', async (req, res, { user, params }) => {
     const m = mine(user, params.id);
     if (!m || m.authorId !== user.id) return send(res, 404, { error: 'Not found.' });
+    if (m.status !== 'open' && db.mystery.filter(x => x.authorId === user.id && x.status === 'open').length >= MAX_OPEN) return send(res, 400, { error: 'You have 5 photos waiting for names. Confirm or remove one first.' });
     m.status = 'open'; m.solvedName = null; m.solvedGuess = null; m.solvedPersonId = null; save(); send(res, 200, fmtMystery(m, user));
   });
   route('DELETE', '/api/mystery/:id', async (req, res, { user, params }) => {

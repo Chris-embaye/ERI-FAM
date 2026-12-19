@@ -98,11 +98,11 @@ module.exports = function register(ctx) {
     const g = chatGroup(user, params.id);
     if (!g) return send(res, 403, { error: 'Join the group to chat in it.' });
     const text = clean(body.text, 2000);
+    const now = Date.now();
+    if (db.groupMessages.filter(m => m.authorId === user.id && now - m.ts < 60000).length >= 30) return send(res, 429, { error: 'Slow down a little.' });
     const aud = body.audio && ctx.takeAudio ? ctx.takeAudio(user, body.audio, body.audioDur) : null;
     if (aud && aud.error) return send(res, 400, aud);
     if (!text && !aud) return send(res, 400, { error: 'Write a message first.' });
-    const now = Date.now();
-    if (db.groupMessages.filter(m => m.authorId === user.id && now - m.ts < 60000).length >= 30) return send(res, 429, { error: 'Slow down a little.' });
     const m = { id: uid(), groupId: g.id, authorId: user.id, text, ts: now, ...(aud ? { audio: aud } : {}) };
     db.groupMessages.push(m);
     const mine = db.groupMessages.filter(x => x.groupId === g.id);

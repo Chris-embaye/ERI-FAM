@@ -549,6 +549,15 @@ const PHRASES = [
   ['No photos are waiting. Add an old photo and ask your family who is in it.', 'لا صور بانتظار الأسماء. أضف صورة قديمة واسأل عائلتك من فيها.', 'ዝጽበዩ ስእልታት የለዉን። ኣረጊት ስእሊ ወስኽ፣ ስድራቤትካ መን ከም ዘሎ ሕተት።'],
   ['Nothing has been named yet.', 'لم تتم تسمية أي شيء بعد.', 'ክሳብ ሕጂ ዝተሰየመ የለን።'],
   ['Add a photo', 'أضف صورة', 'ስእሊ ወስኽ'],
+  // ---------- v10 invites and security ----------
+  ['This community is private. Ask to join it from the Groups page.', 'هذا المجتمع خاص. اطلب الانضمام إليه من صفحة المجموعات.', 'እዚ ማሕበረሰብ ብሕታዊ እዩ። ካብ ገጽ ጉጅለታት ንምስታፍ ሕተት።'],
+  ['This photo is already named.', 'تمت تسمية هذه الصورة بالفعل.', 'እዚ ስእሊ ድሮ ተሰሚዩ እዩ።'],
+  ['Joined', 'انضموا', 'ዝተጸንበሩ'],
+  ['Waiting', 'في الانتظار', 'ዝጽበዩ'],
+  ['Not invited yet', 'لم تتم دعوتهم بعد', 'ገና ዘይተዓደሙ'],
+  ['Remind', 'ذكّرهم', 'ኣዘኻኽር'],
+  ['Invited today', 'تمت دعوته اليوم', 'ሎሚ ተዓዲሙ'],
+  ['Invited yesterday', 'تمت دعوته أمس', 'ትማሊ ተዓዲሙ'],
   // ---------- tree editing ----------
   ['Drag a person onto another to connect them.', 'اسحب شخصًا وأفلته على آخر لربطهما.', 'ሰብ ናብ ካልእ ስሒብካ ኣንብር፡ ንምትእስሳር።'],
   ['Double-click a name to rename it.', 'انقر مرتين على اسم لتغييره.', 'ስም ክትቅይር ኣብ ስም ክልተ ጊዜ ጠውቕ።'],
@@ -1021,6 +1030,7 @@ const PATTERNS = [
   ['Confirm: {0}', 'تأكيد: {0}', 'ኣረጋግጽ: {0}'],
   ['Named: {0}', 'التسمية: {0}', 'ስም: {0}'],
   ['Posted by {0} · {1}', 'نشره {0} · {1}', '{0} ለጢፉ · {1}'],
+  ['Invited {0} days ago · waiting', 'دُعي قبل {0} أيام · في الانتظار', 'ቅድሚ {0} መዓልታት ተዓዲሙ · ይጽበ'],
   // names and numbers are filled in for {0}, {1}, …
   ['Hi{0}! I added you to our family tree on Eri-Fam 🌳 — see everyone and join here: {1}', 'مرحبًا{0}! أضفتك إلى شجرة عائلتنا على Eri-Fam 🌳 — شاهد الجميع وانضم من هنا: {1}', 'ሰላም{0}! ኣብ Eri-Fam ናብ ጉንዶ ስድራቤትና ወሲኽኩካ 🌳 — ኩሉ ርአ ከምኡውን ኣብዚ ተሳተፍ: {1}'],
   ['{0} invited you to join the family tree as {1}.', 'دعاك {0} للانضمام إلى شجرة العائلة بصفة {1}.', '{0} ከም {1} ናብ ጉንዶ ስድራቤት ክትሳተፍ ዓዲሙካ።'],

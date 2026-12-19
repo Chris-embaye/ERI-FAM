@@ -36,7 +36,7 @@ module.exports = function register(ctx) {
     return null;
   };
   route('POST', '/api/upload/video', async (req, res, { user }) => {
-    if (pendingOf(user.id).length >= 30) { req.resume(); return send(res, 429, { error: 'Too many unused uploads. Post or remove some first.' }); }
+    if (!ctx.reserveUpload(user.id, res)) { req.resume(); return send(res, 429, { error: 'Too many unused uploads. Post or remove some first.' }); }
     const len = Number(req.headers['content-length'] || 0);
     if (len > VIDEO_MAX) { req.resume(); return send(res, 413, { error: 'Video is too large (max 20 MB).' }); }
     const chunks = []; let size = 0, tooBig = false;
@@ -118,7 +118,7 @@ module.exports = function register(ctx) {
     if (!g || !isAdmin(g, user.id)) return send(res, 404, { error: 'Group not found.' });
     if ('name' in body) { const n = clean(body.name, 80); if (n.length < 3) return send(res, 400, { error: 'Give the group a name (at least 3 letters).' }); g.name = n; }
     if ('description' in body) g.description = clean(body.description, 500);
-    if (body.privacy === 'public' || body.privacy === 'private') g.privacy = body.privacy;
+    if ((body.privacy === 'public' || body.privacy === 'private') && !g.placeKey) g.privacy = body.privacy;   // place communities stay public
     save(); send(res, 200, fmtGroup(g, user));
   });
   const dropGroup = g => { ctx.dropGroupChat && ctx.dropGroupChat(g); db.posts.filter(p => p.groupId === g.id).forEach(ctx.removePostMedia); db.posts = db.posts.filter(p => p.groupId !== g.id); db.groups = db.groups.filter(x => x !== g); };
@@ -256,10 +256,10 @@ module.exports = function register(ctx) {
     if (body.photo && !photos.length) { const r = await saveImage(body.photo); if (r.error) return send(res, 400, { error: r.error }); photos = [r.file]; }
     let poll = null;
     if (body.poll) { const r = ctx.parsePoll ? ctx.parsePoll(body.poll) : { error: 'Polls are not available.' }; if (r.error) return send(res, 400, r); if (!text) return send(res, 400, { error: 'Write the poll question first.' }); poll = r.poll; }
+    if (db.posts.filter(p => p.authorId === user.id && Date.now() - p.ts < HOUR).length >= 20) return send(res, 429, { error: 'You are posting very quickly. Try again later.' });
     const aud = body.audio && ctx.takeAudio ? ctx.takeAudio(user, body.audio, body.audioDur) : null;
     if (aud && aud.error) return send(res, 400, aud);
     if (!text && !photos.length && !video && !aud) return send(res, 400, { error: 'Write something or add a photo.' });
-    if (db.posts.filter(p => p.authorId === user.id && Date.now() - p.ts < HOUR).length >= 20) return send(res, 429, { error: 'You are posting very quickly. Try again later.' });
     const audience = group ? 'group' : ['friends', 'public'].includes(body.audience) ? body.audience : 'family';
     const p = { id: uid(), authorId: user.id, text, photo: photos[0] || null, photos, video, ...(aud ? { audio: aud } : {}), audience, ts: Date.now(), likes: [], comments: [], reactions: {},
       tags: tagsOf(text), mentions: mentionIds(user, body.mentions, text, group), ...(poll ? { poll } : {}), ...(group ? { groupId: group.id } : {}) };
@@ -272,7 +272,7 @@ module.exports = function register(ctx) {
     const p = db.posts.find(x => x.id === params.id && x.authorId === user.id && !x.sharedFrom);
     if (!p) return send(res, 404, { error: 'Not found.' });
     const text = clean(body.text, 3000);
-    if (!text && !(p.photos || []).length && !p.video) return send(res, 400, { error: 'Write something or add a photo.' });
+    if (!text && !(p.photos || []).length && !p.video && !p.audio) return send(res, 400, { error: 'Write something or add a photo.' });
     const group = p.groupId && groupById(p.groupId), before = new Set(p.mentions || []);
     p.text = text; p.tags = tagsOf(text); p.mentions = mentionIds(user, body.mentions !== undefined ? body.mentions : [...before], text, group); p.editedAt = Date.now();
     if (!p.groupId && ['family', 'friends', 'public'].includes(body.audience)) p.audience = body.audience;

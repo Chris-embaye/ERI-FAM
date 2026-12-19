@@ -207,7 +207,7 @@ module.exports = function register(ctx) {
     const type = { png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp' }[path.extname(params.file).slice(1)];
     const buf = await ctx.files.get(params.file);
     if (!buf) return send(res, 404, { error: 'Not found.' });
-    res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'private, max-age=3600', 'Content-Length': buf.length });
+    res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'private, max-age=604800', 'Content-Length': buf.length });
     res.end(buf);
   }, true, true);
 

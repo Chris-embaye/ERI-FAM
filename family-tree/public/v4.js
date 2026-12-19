@@ -78,7 +78,15 @@ async function loadAdmin() {
   let q; try { q = await api('GET', '/api/admin/queue'); } catch (e) { body.replaceChildren(h('p', { class: 'error' }, e.message)); return; }
   const stat = (n, l) => h('div', { class: 'stat' }, h('b', {}, String(n)), h('small', {}, l));
   const resolve = async (id, action) => { if (action === 'suspend' && !confirm('Suspend this account? They will be signed out and cannot log in.')) return; await act(() => api('POST', `/api/admin/reports/${id}/resolve`, { action })); loadAdmin(); };
+  const m = await api('GET', '/api/admin/metrics').catch(() => null);
+  const pct = n => n == null ? '—' : n + '%';
+  const usage = !m ? [] : [h('h3', {}, 'Usage'),
+    h('div', { class: 'stats' }, stat(m.familiesActiveThisWeek, 'Families active this week (2+ members)'), stat(m.familiesActiveLastWeek, 'Last week'), stat(m.familiesWithTwoOrMore, 'Families with 2+ members')),
+    h('div', { class: 'stats' }, stat(m.active.today, 'Active today'), stat(m.active.week, 'Active this week'), stat(m.active.month, 'Active this month'), stat(m.invitesWaiting, 'Invites waiting')),
+    h('div', { class: 'stats' }, stat(pct(m.returnedAfter7Days), 'Came back after 7 days'), stat(pct(m.returnedAfter30Days), 'Came back after 30 days'), stat(m.verified + '/' + m.users, 'Verified / people')),
+    h('small', { class: 'muted', style: 'display:block;margin:8px 0 18px' }, 'Signups per week: ' + (m.signupsByWeek || []).map(w => w.signups).join(' · ') + '. Counts only; no names or content are shown here.')];
   body.replaceChildren(
+    ...usage,
     h('div', { class: 'stats' }, stat(q.counts.users, 'People'), stat(q.counts.posts, 'Posts'), stat(q.counts.openReports, 'Open reports')),
     h('h3', {}, 'Reports to review'),
     ...(q.reports.length ? q.reports.map(r => h('div', { class: 'card' },

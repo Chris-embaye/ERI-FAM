@@ -168,3 +168,12 @@ The top bar is now **Home · Family · Community · Messages · Me**, plus a **C
 ## v9: Who is this?
 
 Family → Who is this? Post an old photo with what you know (year, place). Relatives in the same tree suggest names, agree with each other's guesses, and the person who posted it confirms the right one. Confirming thanks everyone who helped and can copy the photo onto that relative's page as a memory. Only people in the same tree can see the photo; blocked people are hidden; you can have 5 photos waiting at a time. Deleting the photo or your account deletes the file.
+
+## v10: link previews, name matching, invite tracker, usage numbers
+
+- **Link previews.** `/join/<token>`, `/s/<token>` and `/` carry Open Graph tags, so a pasted WhatsApp link shows a card ("Tesfay invited you…"). Set `BASE_URL` (for example `https://eri.fam`) so the preview image URL is absolute; behind a proxy that sets `X-Forwarded-Proto`, set `TRUST_PROXY=1`. Invite pages are `noindex`.
+- **Names across scripts.** `names.js` matches Ge'ez (መብራህቱ), Arabic and Latin spellings (Mebrahtu / Mebrahtom). It feeds search, duplicate detection and missing-person matching. It is a similarity score, not a dictionary, so unusual spellings can still be missed; the app always asks "Is this who you're looking for?".
+- **Invite tracker.** Family → Invite relatives shows joined / waiting / not invited yet, how long each invitation has been waiting, and a Remind button (WhatsApp). API: `GET /api/invites/status`.
+- **Usage numbers (admin only).** Moderation → Usage shows the number to watch: families with two or more members active this week. It also shows daily/weekly/monthly active people, return rates after 7 and 30 days and signups per week. Counts only, no names or content (`GET /api/admin/metrics`). Activity is one date per person per day.
+- **Security fixes from the review.** Place communities can't be made private or entered when private; recordings can't be fetched after a block; parallel uploads respect the cap of 30; a rate-limited message no longer loses its recording; "Who is this?" has a daily quota that deleting doesn't reset, a photo can only be confirmed once, and merging trees keeps these photos. Regression tests are in `test-sec.js`.
+- **Smaller photos.** The browser shrinks anything over ~500 KB to 1280 px before upload. There is no server-side resizing (no image library is installed), so photos uploaded through other clients are stored as sent. Photo and avatar responses are cached for 7 days.

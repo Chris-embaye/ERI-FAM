@@ -70,10 +70,16 @@ function openRemembering(gone) {
 async function openInviteHub() {
   const ppl = await api('GET', '/api/people').catch(() => people || []);
   const list = ppl.filter(p => !p.claimed && !p.deathYear && p.status !== 'unknown');
+  const st = await api('GET', '/api/invites/status').catch(() => ({ joined: [], waiting: [], none: [] }));
+  const waiting = new Map(st.waiting.map(w => [w.id, w]));
   const linkFor = async p => { const r = await act(() => api('POST', `/api/people/${p.id}/invite`)); if (r) { me.invited = true; return `${location.origin}/join/${r.token}`; } return null; };
-  openModal(h('h3', {}, 'Invite relatives'), h('p', { class: 'muted' }, 'Each link keeps their place in your tree, so they land in a family that already exists.'),
-    ...(list.length ? list.map(p => h('div', { class: 'mini', style: 'gap:6px;flex-wrap:wrap' }, h('b', { class: 'grow' }, p.name),
-      h('button', { type: 'button', class: 'wa ghost-btn sm', onclick: async () => { const u = await linkFor(p); if (u) window.open('https://wa.me/?text=' + encodeURIComponent(inviteMessage(p, u)), '_blank', 'noopener'); } }, ic('whatsapp'), h('span', {}, 'WhatsApp')),
+  const remind = async p => { const u = await linkFor(p); if (!u) return; window.open('https://wa.me/?text=' + encodeURIComponent(inviteMessage(p, u)), '_blank', 'noopener'); if (waiting.has(p.id)) api('POST', `/api/people/${p.id}/invite-reminded`, {}).catch(() => {}); };
+  const sentLine = p => { const w = waiting.get(p.id); return !w ? null : h('small', { class: 'muted', style: 'display:block' }, w.days === 0 ? 'Invited today' : w.days === 1 ? 'Invited yesterday' : `Invited ${w.days} days ago · waiting`); };
+  openModal(h('h3', {}, 'Invite relatives'),
+    h('div', { class: 'stats' }, h('div', { class: 'stat' }, h('b', {}, String(st.joined.length)), h('small', {}, 'Joined')), h('div', { class: 'stat' }, h('b', {}, String(st.waiting.length)), h('small', {}, 'Waiting')), h('div', { class: 'stat' }, h('b', {}, String(st.none.length)), h('small', {}, 'Not invited yet'))),
+    h('p', { class: 'muted' }, 'Each link keeps their place in your tree, so they land in a family that already exists.'),
+    ...(list.length ? list.map(p => h('div', { class: 'mini', style: 'gap:6px;flex-wrap:wrap' }, h('div', { class: 'grow' }, h('b', {}, p.name), sentLine(p)),
+      h('button', { type: 'button', class: 'wa ghost-btn sm', onclick: () => remind(p) }, ic('whatsapp'), h('span', {}, waiting.has(p.id) ? 'Remind' : 'WhatsApp')),
       h('button', { type: 'button', class: 'ghost-btn sm', onclick: async () => { const u = await linkFor(p); if (u) { try { await navigator.clipboard.writeText(u); toast('Link copied.'); } catch { toast(u); } } } }, ic('link'), h('span', {}, 'Copy link')),
       h('button', { type: 'button', class: 'ghost-btn sm', onclick: async () => { const u = await linkFor(p); if (u && window.showQr) showQr(u, `Invite ${p.name}`); } }, ic('app'), h('span', {}, 'QR code')))) : [h('p', { class: 'muted' }, 'Everyone in your tree who is alive already has an account. Add more relatives in the tree.')]),
     h('div', { class: 'acts' }, h('button', { onclick: closeModal }, 'Close')));
@@ -243,7 +249,7 @@ async function openPlaces() {
     h('small', { class: 'muted' }, p.members ? (p.members === 1 ? '1 member' : `${p.members} members`) : 'Be the first'),
     h('button', { type: 'button', class: p.joined ? 'ghost-btn sm' : 'primary sm', onclick: async () => {
       if (p.groupId && p.joined) { closeModal(); return openGroup(p.groupId); }
-      const r = await act(() => api('POST', '/api/places/community', { name: p.name, countryCode: p.countryCode })); if (!r) return;
+      const r = await act(() => api('POST', '/api/places/community', { name: p.name, countryCode: p.countryCode, region: p.region })); if (!r) return;
       closeModal(); toast(r.created ? 'You started this community.' : 'You joined.'); openGroup(r.id);
     } }, p.joined ? 'Open' : 'Join'));
   const show = (el, items, empty) => put(el, ...(items.length ? items.map(row) : [h('p', { class: 'muted' }, empty)]));
