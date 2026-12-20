@@ -10,47 +10,98 @@
       "target": "eritrean-info",
       "public": "eritrean-info",
       "cleanUrls": true,
-      "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
+      "ignore": [
+        "firebase.json",
+        "**/.*",
+        "**/node_modules/**"
+      ],
       "headers": [
         {
           "source": "**",
           "headers": [
-            { "key": "X-Frame-Options",           "value": "SAMEORIGIN" },
-            { "key": "X-Content-Type-Options",    "value": "nosniff" },
-            { "key": "X-XSS-Protection",          "value": "1; mode=block" },
-            { "key": "Referrer-Policy",            "value": "strict-origin-when-cross-origin" },
-            { "key": "Permissions-Policy",         "value": "geolocation=(), microphone=(), camera=()" }
+            {
+              "key": "X-Frame-Options",
+              "value": "SAMEORIGIN"
+            },
+            {
+              "key": "X-Content-Type-Options",
+              "value": "nosniff"
+            },
+            {
+              "key": "X-XSS-Protection",
+              "value": "1; mode=block"
+            },
+            {
+              "key": "Referrer-Policy",
+              "value": "strict-origin-when-cross-origin"
+            },
+            {
+              "key": "Permissions-Policy",
+              "value": "geolocation=(), microphone=(), camera=()"
+            }
           ]
         },
         {
           "source": "**/.well-known/**",
           "headers": [
-            { "key": "Content-Type",              "value": "application/json" },
-            { "key": "Access-Control-Allow-Origin","value": "*" }
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "Access-Control-Allow-Origin",
+              "value": "*"
+            }
           ]
         }
       ],
       "redirects": [
-        { "source": "/hub", "destination": "https://eri-tigrinya-school.web.app", "type": 301 }
+        {
+          "source": "/hub",
+          "destination": "https://eri-tigrinya-school.web.app",
+          "type": 301
+        }
       ],
       "rewrites": [
-        { "source": "**", "destination": "/index.html" }
+        {
+          "source": "**",
+          "destination": "/index.html"
+        }
       ]
     },
     {
       "target": "trucklog",
       "public": "trucklog",
       "cleanUrls": true,
-      "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
+      "ignore": [
+        "firebase.json",
+        "**/.*",
+        "**/node_modules/**"
+      ],
       "headers": [
         {
           "source": "**",
           "headers": [
-            { "key": "Cache-Control",             "value": "no-cache" },
-            { "key": "X-Frame-Options",           "value": "SAMEORIGIN" },
-            { "key": "X-Content-Type-Options",    "value": "nosniff" },
-            { "key": "X-XSS-Protection",          "value": "1; mode=block" },
-            { "key": "Referrer-Policy",            "value": "strict-origin-when-cross-origin" }
+            {
+              "key": "Cache-Control",
+              "value": "no-cache"
+            },
+            {
+              "key": "X-Frame-Options",
+              "value": "SAMEORIGIN"
+            },
+            {
+              "key": "X-Content-Type-Options",
+              "value": "nosniff"
+            },
+            {
+              "key": "X-XSS-Protection",
+              "value": "1; mode=block"
+            },
+            {
+              "key": "Referrer-Policy",
+              "value": "strict-origin-when-cross-origin"
+            }
           ]
         }
       ]
@@ -58,17 +109,39 @@
     {
       "target": "admin",
       "public": "admin",
-      "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
+      "ignore": [
+        "firebase.json",
+        "**/.*",
+        "**/node_modules/**"
+      ],
       "headers": [
         {
           "source": "**",
           "headers": [
-            { "key": "Cache-Control",             "value": "no-cache, no-store, must-revalidate" },
-            { "key": "X-Frame-Options",           "value": "DENY" },
-            { "key": "X-Content-Type-Options",    "value": "nosniff" },
-            { "key": "X-XSS-Protection",          "value": "1; mode=block" },
-            { "key": "Referrer-Policy",            "value": "no-referrer" },
-            { "key": "Permissions-Policy",         "value": "geolocation=(), microphone=(), camera=()" }
+            {
+              "key": "Cache-Control",
+              "value": "no-cache, no-store, must-revalidate"
+            },
+            {
+              "key": "X-Frame-Options",
+              "value": "DENY"
+            },
+            {
+              "key": "X-Content-Type-Options",
+              "value": "nosniff"
+            },
+            {
+              "key": "X-XSS-Protection",
+              "value": "1; mode=block"
+            },
+            {
+              "key": "Referrer-Policy",
+              "value": "no-referrer"
+            },
+            {
+              "key": "Permissions-Policy",
+              "value": "geolocation=(), microphone=(), camera=()"
+            }
           ]
         }
       ]
@@ -77,36 +150,149 @@
       "target": "tigrinya-school",
       "public": "tigrinya-school",
       "cleanUrls": true,
-      "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
+      "ignore": [
+        "firebase.json",
+        "**/.*",
+        "**/node_modules/**"
+      ],
       "headers": [
         {
           "source": "**",
           "headers": [
-            { "key": "X-Frame-Options",           "value": "SAMEORIGIN" },
-            { "key": "X-Content-Type-Options",    "value": "nosniff" },
-            { "key": "X-XSS-Protection",          "value": "1; mode=block" },
-            { "key": "Referrer-Policy",            "value": "strict-origin-when-cross-origin" }
+            {
+              "key": "X-Frame-Options",
+              "value": "SAMEORIGIN"
+            },
+            {
+              "key": "X-Content-Type-Options",
+              "value": "nosniff"
+            },
+            {
+              "key": "X-XSS-Protection",
+              "value": "1; mode=block"
+            },
+            {
+              "key": "Referrer-Policy",
+              "value": "strict-origin-when-cross-origin"
+            }
+          ]
+        },
+        {
+          "source": "/",
+          "headers": [
+            {
+              "key": "Cache-Control",
+              "value": "no-cache"
+            }
+          ]
+        },
+        {
+          "source": "/index.html",
+          "headers": [
+            {
+              "key": "Cache-Control",
+              "value": "no-cache"
+            }
+          ]
+        },
+        {
+          "source": "/sw.js",
+          "headers": [
+            {
+              "key": "Cache-Control",
+              "value": "no-cache"
+            }
+          ]
+        },
+        {
+          "source": "/manifest.json",
+          "headers": [
+            {
+              "key": "Cache-Control",
+              "value": "no-cache"
+            }
+          ]
+        },
+        {
+          "source": "/english-school.js",
+          "headers": [
+            {
+              "key": "Cache-Control",
+              "value": "max-age=300"
+            }
+          ]
+        },
+        {
+          "source": "/firebase-config.js",
+          "headers": [
+            {
+              "key": "Cache-Control",
+              "value": "max-age=300"
+            }
+          ]
+        },
+        {
+          "source": "/api/data/**",
+          "headers": [
+            {
+              "key": "Cache-Control",
+              "value": "max-age=300"
+            }
+          ]
+        },
+        {
+          "source": "**/*.@(png|jpg|jpeg|gif|svg|webp|ico|woff|woff2)",
+          "headers": [
+            {
+              "key": "Cache-Control",
+              "value": "max-age=604800"
+            }
           ]
         }
       ],
       "rewrites": [
-        { "source": "**", "destination": "/index.html" }
+        {
+          "source": "**",
+          "destination": "/index.html"
+        }
       ]
     },
     {
       "target": "vault",
       "public": "vault",
-      "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
+      "ignore": [
+        "firebase.json",
+        "**/.*",
+        "**/node_modules/**"
+      ],
       "headers": [
         {
           "source": "**",
           "headers": [
-            { "key": "Cache-Control",             "value": "no-cache, no-store, must-revalidate" },
-            { "key": "X-Frame-Options",           "value": "DENY" },
-            { "key": "X-Content-Type-Options",    "value": "nosniff" },
-            { "key": "X-XSS-Protection",          "value": "1; mode=block" },
-            { "key": "Referrer-Policy",            "value": "no-referrer" },
-            { "key": "Permissions-Policy",         "value": "geolocation=(), microphone=(), camera=()" }
+            {
+              "key": "Cache-Control",
+              "value": "no-cache, no-store, must-revalidate"
+            },
+            {
+              "key": "X-Frame-Options",
+              "value": "DENY"
+            },
+            {
+              "key": "X-Content-Type-Options",
+              "value": "nosniff"
+            },
+            {
+              "key": "X-XSS-Protection",
+              "value": "1; mode=block"
+            },
+            {
+              "key": "Referrer-Policy",
+              "value": "no-referrer"
+            },
+            {
+              "key": "Permissions-Policy",
+              "value": "geolocation=(), microphone=(), camera=()"
+            }
           ]
         }
       ]

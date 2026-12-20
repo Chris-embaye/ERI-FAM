@@ -1485,7 +1485,11 @@ function esMount() {
     const ic = btn.querySelector('.hnav-icon'); if (ic) ic.textContent = '🗣';
     /* The label is a bare text node after the icon div, not an element. */
     [...btn.childNodes].forEach(n => { if (n.nodeType === 3 && n.textContent.trim()) n.textContent = 'English'; });
-    btn.addEventListener('click', () => { if (typeof showView === 'function') showView('english'); esRender(); });
+    btn.addEventListener('click', () => {
+      if (typeof showView === 'function') showView('english');
+      esRender();
+      esWarmVocab();            /* no-ops after the first open */
+    });
     nav.parentNode.insertBefore(btn, nav.nextSibling);
   }
 
@@ -1507,17 +1511,38 @@ function esMount() {
 
   esApplyVisibility();
   esRender();
-  esWarmVocab();
+  esTrackVocabLoads();
+}
+
+/* The app's loadVocab(cat) replaces VOCAB[cat] with the real JSON when a user
+   opens that Vocabulary tab. Record which categories that covers so the
+   English School does not fetch the same file a second time. */
+function esTrackVocabLoads() {
+  if (typeof loadVocab !== 'function' || window._esWrapped) return;
+  window._esWrapped = true;
+  const original = loadVocab;
+  window.loadVocab = function (cat) {
+    esFresh.add(cat);
+    return original.apply(this, arguments);
+  };
 }
 
 /* The app treats api/data/<cat>.json as the real vocabulary and only copies it
    into VOCAB when the user opens that Vocabulary tab (loadVocab). A learner who
    goes straight to the English School would otherwise see the inline fallback,
    which can drift from the JSON. Load the categories we use up front. */
+let esWarmed = false;
 async function esWarmVocab() {
+  if (esWarmed) return;
+  esWarmed = true;
   const cats = [...new Set(ES_UNITS
     .filter(u => (u.source || '').startsWith('src:'))
-    .flatMap(u => u.source.slice(4).split('+')))];
+    .flatMap(u => u.source.slice(4).split('+')))]
+    /* Skip anything already pulled in - either by the app's own loadVocab, or
+       before our wrapper was installed (the default Vocabulary tab fetches at
+       init). The performance timeline is the reliable record of both. */
+    .filter(c => !esFresh.has(c) && !esAlreadyFetched(c));
+  if (!cats.length) return;
   let changed = false;
   await Promise.all(cats.map(async c => {
     try {
@@ -1525,11 +1550,22 @@ async function esWarmVocab() {
       if (!r.ok) return;
       const data = await r.json();
       if (Array.isArray(data) && data.length && typeof VOCAB !== 'undefined') {
-        VOCAB[c] = data; changed = true;
+        VOCAB[c] = data; esFresh.add(c); changed = true;
       }
     } catch {}                     /* offline: the inline fallback is fine */
   }));
   if (changed) esRender();
+}
+
+/* Categories known to hold the real JSON rather than the inline fallback. */
+const esFresh = new Set();
+
+/* True if this category's JSON has already been requested this page load. */
+function esAlreadyFetched(cat) {
+  try {
+    return performance.getEntriesByType('resource')
+      .some(r => r.name.includes('/api/data/' + cat + '.json'));
+  } catch { return false; }
 }
 
 /* Adult (parent) accounts only — mirrors how the parental-controls button is gated. */
