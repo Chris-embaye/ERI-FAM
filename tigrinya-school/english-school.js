@@ -657,8 +657,8 @@ const ES_DIALOGUES = {
    {
     "who": "A",
     "en": "Good morning. Can you help me?",
-    "rom": "Dehan wiAlkha. Kthagzeni tikhil do?",
-    "ti": "ደሓን ውዒልካ። ክትሕግዘኒ ትኽእል ዶ?"
+    "rom": "Kemey hadirki. Kthagzeni tikhil do?",
+    "ti": "ከመይ ሓዲርኪ። ክትሕግዘኒ ትኽእል ዶ?"
    },
    {
     "who": "B",
@@ -735,14 +735,14 @@ const ES_DIALOGUES = {
    {
     "who": "A",
     "en": "Good morning, doctor.",
-    "rom": "Dehan wiAlkum, hakim.",
-    "ti": "ደሓን ውዒልኩም፣ ሓኪም።"
+    "rom": "Kemey hadirka, hakim.",
+    "ti": "ከመይ ሓዲርካ፣ ሓኪም።"
    },
    {
     "who": "B",
     "en": "Good morning. What is the problem?",
-    "rom": "Dehan wiAlka. Entay tsegem alekha?",
-    "ti": "ደሓን ውዒልካ። እንታይ ጸገም ኣለካ?"
+    "rom": "Kemey hadirki. Entay tsegem alekhi?",
+    "ti": "ከመይ ሓዲርኪ። እንታይ ጸገም ኣለኺ?"
    },
    {
     "who": "A",
@@ -1294,6 +1294,29 @@ function esMount() {
 
   esApplyVisibility();
   esRender();
+  esWarmVocab();
+}
+
+/* The app treats api/data/<cat>.json as the real vocabulary and only copies it
+   into VOCAB when the user opens that Vocabulary tab (loadVocab). A learner who
+   goes straight to the English School would otherwise see the inline fallback,
+   which can drift from the JSON. Load the categories we use up front. */
+async function esWarmVocab() {
+  const cats = [...new Set(ES_UNITS
+    .filter(u => (u.source || '').startsWith('src:'))
+    .flatMap(u => u.source.slice(4).split('+')))];
+  let changed = false;
+  await Promise.all(cats.map(async c => {
+    try {
+      const r = await fetch('./api/data/' + c + '.json');
+      if (!r.ok) return;
+      const data = await r.json();
+      if (Array.isArray(data) && data.length && typeof VOCAB !== 'undefined') {
+        VOCAB[c] = data; changed = true;
+      }
+    } catch {}                     /* offline: the inline fallback is fine */
+  }));
+  if (changed) esRender();
 }
 
 /* Adult (parent) accounts only — mirrors how the parental-controls button is gated. */
