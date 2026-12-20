@@ -244,19 +244,19 @@ const ES_NEW_WORDS = {
   },
   {
    "en": "Cup",
-   "rom": "Tswaa",
-   "ti": "ጽዋዕ",
+   "rom": "Kubaya",
+   "ti": "ኩባያ",
    "new": false,
    "geez": "ካፕ",
-   "src": "book"
+   "src": "chris"
   },
   {
    "en": "Glass",
-   "rom": "Birchqo",
-   "ti": "ብርጭቆ",
+   "rom": "Birchqo / Tirmuz",
+   "ti": "ብርጭቆ / ጥርሙዝ",
    "new": false,
    "geez": "ግላስ",
-   "src": "book"
+   "src": "chris"
   },
   {
    "en": "Spoon",
@@ -737,11 +737,11 @@ const ES_NEW_WORDS = {
   },
   {
    "en": "Afternoon",
-   "rom": "Dihri qetri",
-   "ti": "ድሕሪ ቀትሪ",
+   "rom": "Dihri qetri / Dihri fadus",
+   "ti": "ድሕሪ ቀትሪ / ድሕሪ ፋዱስ",
    "new": false,
    "geez": "ኣፍተርኑን",
-   "src": "book"
+   "src": "chris"
   },
   {
    "en": "Evening",
