@@ -365,11 +365,11 @@ const ES_NEW_WORDS = {
   },
   {
    "en": "Shirt",
-   "rom": "Maaber",
-   "ti": "ማዕበር",
+   "rom": "Kamisha",
+   "ti": "ካሚሻ",
    "new": false,
    "geez": "ሸርት",
-   "src": "book"
+   "src": "chris"
   },
   {
    "en": "Trousers",
