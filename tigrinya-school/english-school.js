@@ -1424,7 +1424,11 @@ const ES_SCORE_KEY = 'fidel-english-scores';
 function esScores()      { try { return JSON.parse(localStorage.getItem(ES_SCORE_KEY) || '{}'); } catch { return {}; } }
 function esSaveScore(id, pct) {
   const s = esScores();
-  if (!s[id] || pct > s[id]) { s[id] = pct; try { localStorage.setItem(ES_SCORE_KEY, JSON.stringify(s)); } catch {} }
+  if (!s[id] || pct > s[id]) {
+    s[id] = pct;
+    try { localStorage.setItem(ES_SCORE_KEY, JSON.stringify(s)); } catch {}
+    esSyncPush();
+  }
 }
 
 let esGame = null;   // { unitId, mode, qs, i, right, picked, pairs, sel, done }
@@ -1578,6 +1582,76 @@ function esMatchHtml() {
        + `<div class="es-col">${col(g.right,'ti')}</div></div>`;
 }
 
+/* ═══════════════════════════════════════════════════════════════
+   CLOUD SYNC for the English School.
+
+   Children's progress syncs through progress/{studentId}, keyed by their
+   Student ID. Adults have no Student ID, so this uses user_data/{uid} — the
+   same document the dictionary favourites use, and one the security rules
+   already restrict to its owner.
+
+   Merging, never overwriting: a lesson counts as done if either side says so,
+   and a score is the better of the two. Otherwise opening the app on a second
+   device would wipe whichever copy wrote last.
+   ═══════════════════════════════════════════════════════════════ */
+
+let esSyncedUid = null;
+let esPushTimer = null;
+
+function esCanSync() {
+  return typeof syncUser !== 'undefined' && syncUser
+      && typeof _syncDb !== 'undefined' && _syncDb;
+}
+
+function esMergeInto(localObj, remoteObj, pick) {
+  let changed = false;
+  for (const k of Object.keys(remoteObj || {})) {
+    const merged = pick(localObj[k], remoteObj[k]);
+    if (merged !== localObj[k]) { localObj[k] = merged; changed = true; }
+  }
+  return changed;
+}
+
+async function esSyncPull() {
+  if (!esCanSync() || esSyncedUid === syncUser.uid) return;
+  esSyncedUid = syncUser.uid;
+  try {
+    const doc = await _syncDb.collection('user_data').doc(syncUser.uid).get();
+    const remote = doc.exists ? (doc.data() || {}).englishSchool : null;
+    if (!remote) { esSyncPush(); return; }      /* first device: seed the cloud */
+
+    /* a lesson is done if either side says so; keep the earlier timestamp */
+    const a = esMergeInto(esProgress, remote.lessons || {},
+                          (l, r) => (l && r) ? Math.min(l, r) : (l || r));
+    /* a score is the best either side has reached */
+    const scores = esScores();
+    const b = esMergeInto(scores, remote.scores || {},
+                          (l, r) => Math.max(l || 0, r || 0));
+
+    if (a) esSave(esProgress);
+    if (b) { try { localStorage.setItem(ES_SCORE_KEY, JSON.stringify(scores)); } catch {} }
+    if (a || b) { esRender(); esSyncPush(); }   /* push the merged result back */
+  } catch { /* offline or denied: local progress still works */ }
+}
+
+function esSyncPush() {
+  if (!esCanSync()) return;
+  clearTimeout(esPushTimer);
+  /* Debounced: answering ten quiz questions should cost one write, not ten.
+     Spark has a daily write quota and this is a background nicety. */
+  esPushTimer = setTimeout(() => {
+    try {
+      _syncDb.collection('user_data').doc(syncUser.uid).set({
+        englishSchool: {
+          lessons: esProgress,
+          scores: esScores(),
+          updatedAt: Date.now(),
+        }
+      }, { merge: true }).catch(() => {});
+    } catch {}
+  }, 2500);
+}
+
 /* ─── styles ─── */
 const ES_CSS = `
 /* Uses the app's own theme variables so this follows light/dark automatically. */
@@ -1724,7 +1798,7 @@ function esMount() {
     if (mark) {
       const id = mark.dataset.esDone;
       if (esProgress[id]) delete esProgress[id]; else esProgress[id] = Date.now();
-      esSave(esProgress); esRender(); return;
+      esSave(esProgress); esSyncPush(); esRender(); return;
     }
     const game = e.target.closest('[data-es-game]');
     if (game) {
@@ -1805,6 +1879,7 @@ function esAlreadyFetched(cat) {
 
 /* Adult (parent) accounts only — mirrors how the parental-controls button is gated. */
 function esApplyVisibility() {
+  esSyncPull();                       /* no-ops until a user is signed in */
   const btn = document.getElementById('esNavBtn');
   if (!btn) return;
   const prof = (typeof syncProfile !== 'undefined') ? syncProfile : null;
