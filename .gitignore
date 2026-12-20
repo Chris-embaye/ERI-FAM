@@ -44,3 +44,6 @@ Thumbs.db
 # Local backups
 *.backup
 *.bak
+
+# Firebase CLI deploy cache
+.firebase/

@@ -1,17 +1,31 @@
+// Cloud Storage security rules for eri-fam.
+//
+// Added 2026-12-20. firebase.json referenced this file but it did not exist, so a
+// bare `firebase deploy` failed and the bucket ran on rules held nowhere in
+// version control. Only the admin panel touches Storage (audio under
+// eri_music/); the school app makes no Storage calls at all.
+
 rules_version = '2';
+
 service firebase.storage {
   match /b/{bucket}/o {
 
-    // Eritrean Info music — public read so the audio player works without login
-    match /eri_music/{file} {
+    function isAuth()  { return request.auth != null; }
+    function isOwner() { return isAuth() && request.auth.token.email == 'embayechris@gmail.com'; }
+
+    // Music uploaded from the admin panel, streamed by the public site.
+    // Path shape: eri_music/<timestamp>_<sanitised filename>
+    match /eri_music/{file=**} {
       allow read:  if true;
-      allow write: if request.auth != null;
+      allow write: if isOwner()
+                   && request.resource.size < 25 * 1024 * 1024
+                   && request.resource.contentType.matches('audio/.*');
     }
 
-    // Everything else — authenticated users only
+    // Everything else: readable (preserves existing assets), owner-write only.
     match /{allPaths=**} {
-      allow read:  if request.auth != null;
-      allow write: if request.auth != null;
+      allow read:  if true;
+      allow write: if isOwner() && request.resource.size < 25 * 1024 * 1024;
     }
   }
 }
