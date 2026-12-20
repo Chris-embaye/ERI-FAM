@@ -176,6 +176,14 @@ function idbGetAll(store) {
     req.onerror   = () => rej(req.error);
   });
 }
+function idbGetAllKeys(store) {
+  return new Promise((res, rej) => {
+    const tx = idb.transaction(store, 'readonly');
+    const req = tx.objectStore(store).getAllKeys();
+    req.onsuccess = () => res(req.result);
+    req.onerror   = () => rej(req.error);
+  });
+}
 function idbPut(store, val) {
   return new Promise((res, rej) => {
     const tx = idb.transaction(store, 'readwrite');
@@ -381,46 +389,58 @@ async function importFiles(files) {
   if (!arr.length) return;
   toast(`⏳ Adding ${arr.length} track${arr.length>1?'s':''}…`);
 
-  let added = 0, scanned = 0;
+  let added = 0, scanned = 0, failed = 0;
   for (const file of arr) {
     scanned++;
     if (!file.type.match(/audio/) && !/\.(mp3|m4a|flac|wav|ogg|aac)$/i.test(file.name)) continue;
-    const { duration } = await readTrackMeta(file);
-    const buf = await file.arrayBuffer();
-    const hashKey = file.name.toLowerCase().trim() + '_' + Math.round(duration);
+    try {
+      const { duration } = await readTrackMeta(file);
+      const buf = await file.arrayBuffer();
+      const hashKey = file.name.toLowerCase().trim() + '_' + Math.round(duration);
 
-    const existing = S.tracks.find(t => t.hashKey === hashKey);
-    if (existing) continue;
+      const existing = S.tracks.find(t => t.hashKey === hashKey);
+      if (existing) continue;
 
-    // Metadata: real ID3 tags first, then filename / folder fallbacks
-    const tags   = readID3FromBuffer(buf);
-    const parsed = parseFilename(file.name);
-    const title  = tags.title  || parsed.title;
-    const artist = tags.artist || parsed.artist;
-    const album  = tags.album  || _albumFromPath(file) || '';
+      // Metadata: real ID3 tags first, then filename / folder fallbacks
+      const tags   = readID3FromBuffer(buf);
+      const parsed = parseFilename(file.name);
+      const title  = tags.title  || parsed.title;
+      const artist = tags.artist || parsed.artist;
+      const album  = tags.album  || _albumFromPath(file) || '';
 
-    const mimeType = file.type || 'audio/mpeg';
-    const id = uid();
-    const track = {
-      id, title, artist,
-      album, duration, size: file.size,
-      addedAt: Date.now(), playCount: 0, liked: false,
-      type: 'local', hashKey, mimeType,
-    };
-    await idbPut('tracks', track);
-    await idbPut('trackData', { id, data: buf });
-    track._blobUrl = null; // created lazily on play — keeps big imports light on memory
-    S.tracks.push(track);
-    added++;
+      const mimeType = file.type || 'audio/mpeg';
+      const id = uid();
+      const track = {
+        id, title, artist,
+        album, duration, size: file.size,
+        addedAt: Date.now(), playCount: 0, liked: false,
+        type: 'local', hashKey, mimeType,
+      };
+      // Audio data FIRST, metadata second — if we die in between there is
+      // no "ghost track" (a listed song with no audio behind it)
+      await idbPut('trackData', { id, data: buf });
+      await idbPut('tracks', track);
+      track._blobUrl = null; // created lazily on play — keeps big imports light on memory
+      S.tracks.push(track);
+      added++;
+    } catch (e) {
+      // Unreadable file (moved, cloud-only placeholder, permission) — skip it, keep going
+      console.warn('[Import] could not read:', file.name, e);
+      failed++;
+    }
 
     // Progress feedback for large imports
-    if (added % 25 === 0) toast(`⏳ ${added} added… (${scanned}/${arr.length} scanned)`);
+    if (scanned % 25 === 0) toast(`⏳ ${added} added… (${scanned}/${arr.length} scanned)`);
   }
 
-  if (added > 0) {
+  renderTracks();
+  updateStats();
+  if (added > 0 && failed > 0) {
+    toast(`✅ Added ${added} · ⚠ ${failed} file${failed>1?'s':''} couldn't be read — try selecting ${failed>1?'them':'it'} again`, 5000);
+  } else if (added > 0) {
     toast(`✅ Added ${added} track${added>1?'s':''}`);
-    renderTracks();
-    updateStats();
+  } else if (failed > 0) {
+    toast(`⚠ ${failed} file${failed>1?'s':''} couldn't be read. If they're in a cloud folder (OneDrive/iCloud), open them once so they download, then add again.`, 6000);
   } else {
     toast('⚠ No new tracks (duplicates skipped)');
   }
@@ -437,7 +457,19 @@ function titleFromUrl(url) {
 async function addTrackFromUrl() {
   const input = document.getElementById('urlAddInput');
   const url   = input.value.trim();
-  if (!url.startsWith('http')) { toast('Enter a valid https:// URL', 'error'); return; }
+  if (!url.startsWith('http')) { toast('Enter a valid https:// URL'); return; }
+
+  // Video-page links are not audio files — the player can't stream them
+  if (/youtube\.com|youtu\.be|vimeo\.com|tiktok\.com|facebook\.com|instagram\.com/i.test(url)) {
+    toast('⚠ That\'s a video page, not an MP3 file. Use YT → MP3 to convert it, then add the downloaded file.', 5000);
+    input.value = '';
+    if (/youtube\.com|youtu\.be/i.test(url)) {
+      openModal('ytModal');
+      const ytInput = document.getElementById('ytUrl');
+      if (ytInput) ytInput.value = url;
+    }
+    return;
+  }
   const all = [...S.tracks, ...S.cloudTracks];
   if (all.find(t => t.url === url)) { toast('Already in your library'); return; }
   const id    = uid();
@@ -459,6 +491,19 @@ async function addTrackFromUrl() {
 async function loadLocalTracks() {
   const rows = await idbGetAll('tracks');
   S.tracks = rows.map(t => ({ ...t, _blobUrl: null }));
+
+  // Auto-heal: drop "ghost" tracks whose audio never finished importing
+  // (keys-only check — never loads the audio blobs into memory)
+  try {
+    const dataIds = new Set(await idbGetAllKeys('trackData'));
+    const ghosts = S.tracks.filter(t => t.type === 'local' && !dataIds.has(t.id));
+    if (ghosts.length) {
+      for (const g of ghosts) await idbDelete('tracks', g.id);
+      S.tracks = S.tracks.filter(t => !(t.type === 'local' && !dataIds.has(t.id)));
+      toast(`🧹 Removed ${ghosts.length} broken track${ghosts.length>1?'s':''} from a failed import — add the file${ghosts.length>1?'s':''} again`, 5000);
+    }
+  } catch (e) { console.warn('[Heal]', e); }
+
   renderTracks();
   if (activeLibTab === 'songs')   renderSongs();
   if (activeLibTab === 'artists') renderArtists();
@@ -504,7 +549,10 @@ async function playTrack(track, queueTracks) {
   }
 
   let src = (track.type === 'cloud' || track.type === 'link') ? track.url : await getBlobUrl(track);
-  if (!src) { toast('⚠ Could not load track'); return; }
+  if (!src) {
+    toast('⚠ This song\'s audio is missing (its import didn\'t finish). Remove it with ⋯ → Delete, then add the file again.', 5500);
+    return;
+  }
 
   audio.src = src;
   audio.volume = S.volume;
@@ -627,7 +675,13 @@ window.addEventListener('beforeunload', savePlaybackState);
 window.addEventListener('pagehide', savePlaybackState);
 document.addEventListener('visibilitychange', () => { if (document.hidden) savePlaybackState(); });
 setInterval(() => { if (S.playing && !audio.paused) savePlaybackState(); }, 15000);
-audio.addEventListener('error', () => toast('⚠ Could not play this track'));
+audio.addEventListener('error', () => {
+  if (S.currentTrack?.type === 'link') {
+    toast('⚠ This link isn\'t a playable audio file. Remove it (⋯ → Delete) — for YouTube, use YT → MP3 and add the downloaded file.', 5500);
+  } else {
+    toast('⚠ Could not play this track');
+  }
+});
 
 // ── Media Session API (lock screen / background) ───────────────
 function updateMediaSession() {
@@ -1837,8 +1891,8 @@ document.querySelectorAll('.phrase-chip').forEach(chip => {
 
 // ── YouTube → MP3 ─────────────────────────────────────────────
 document.getElementById('ytBtn')?.addEventListener('click', () => openModal('ytModal'));
-document.getElementById('ytClose').addEventListener('click', () => closeModal('ytModal'));
-document.getElementById('ytConvertBtn').addEventListener('click', async () => {
+document.getElementById('ytClose')?.addEventListener('click', () => closeModal('ytModal'));
+document.getElementById('ytConvertBtn')?.addEventListener('click', async () => {
   const url = document.getElementById('ytUrl').value.trim();
   if (!url.includes('youtube.com') && !url.includes('youtu.be')) {
     document.getElementById('ytStatus').textContent = '⚠ Enter a valid YouTube URL';
@@ -1849,24 +1903,35 @@ document.getElementById('ytConvertBtn').addEventListener('click', async () => {
   statusEl.textContent = '⏳ Converting… this may take a moment';
   convertBtn.disabled = true;
 
-  // Try cobalt.tools new API (v10+)
+  // Try cobalt.tools new API (v10+) — usually auth-locked now, but cheap to try
   const cobaltResult = await tryCobalt(url);
   if (cobaltResult) {
     triggerDownload(cobaltResult);
-    statusEl.innerHTML = '✅ Download started!<br><small>Save the MP3 then add it to ERI-FAM with the + button.</small>';
+    statusEl.innerHTML = '✅ Download started!<br><small>Save the MP3 then add it with “Add Music”.</small>';
     convertBtn.disabled = false;
     return;
   }
 
-  // Fallback: open loader.to in new tab
-  const loaderUrl = `https://loader.to/api/button/?url=${encodeURIComponent(url)}&f=mp3`;
-  statusEl.innerHTML = `Cobalt unavailable — opening <strong>loader.to</strong> as backup…`;
-  setTimeout(() => {
-    window.open(loaderUrl, '_blank', 'noopener');
-    statusEl.innerHTML = '✅ Opened loader.to — download the MP3 then add it to ERI-FAM with the + button.';
-    convertBtn.disabled = false;
-  }, 800);
+  // Main path: loader.to converter embedded right inside this modal
+  const wrap = document.getElementById('ytEmbedWrap');
+  wrap.innerHTML = `<iframe
+    src="https://loader.to/api/button/?url=${encodeURIComponent(url)}&f=mp3&color=E2A65B"
+    style="width:100%; height:340px; border:0; display:block; background:#1B1610;"
+    sandbox="allow-scripts allow-same-origin allow-forms allow-downloads"
+    title="MP3 converter"></iframe>`;
+  wrap.style.display = 'block';
+  statusEl.innerHTML = 'Tap <strong>Download MP3</strong> below, wait for the progress bar, then save the file and add it with <strong>“Add Music”</strong>.';
+  convertBtn.disabled = false;
 });
+
+// Stop the embedded converter when the modal closes
+function ytClearEmbed() {
+  const wrap = document.getElementById('ytEmbedWrap');
+  if (wrap) { wrap.innerHTML = ''; wrap.style.display = 'none'; }
+  const st = document.getElementById('ytStatus');
+  if (st) st.textContent = 'Free converter · no sign-in needed';
+}
+document.getElementById('ytClose')?.addEventListener('click', ytClearEmbed);
 
 async function tryCobalt(url) {
   // cobalt.tools API v10+ (new format)
@@ -1875,7 +1940,7 @@ async function tryCobalt(url) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
       body: JSON.stringify({ url, downloadMode: 'audio', audioFormat: 'mp3', filenamePattern: 'basic' }),
-      signal: AbortSignal.timeout(15000),
+      signal: AbortSignal.timeout(6000),
     });
     if (!res.ok) return null;
     const data = await res.json();
@@ -1890,7 +1955,7 @@ function triggerDownload(href) {
   a.href = href; a.target = '_blank'; a.rel = 'noopener'; a.click();
 }
 
-document.getElementById('ytModal').addEventListener('click', e => { if (e.target.id === 'ytModal') closeModal('ytModal'); });
+document.getElementById('ytModal')?.addEventListener('click', e => { if (e.target.id === 'ytModal') { closeModal('ytModal'); ytClearEmbed(); } });
 
 // ── Firebase Cloud Sync ────────────────────────────────────────
 async function syncCloud() {
@@ -3463,7 +3528,7 @@ function ytvStop() {
 }
 
 // Audio-only / Background play mode
-document.getElementById('ytvAudioBtn').addEventListener('click', () => {
+document.getElementById('ytvAudioBtn')?.addEventListener('click', () => {
   if (ytState.audioMode || document.getElementById('ytvAudioBtn').classList.contains('active')) {
     ytvExitAudioMode();
   } else {
@@ -3544,21 +3609,21 @@ function ytvExitAudioMode() {
 }
 
 // PiP — guide the user (iframe PiP is browser-native)
-document.getElementById('ytvPipBtn').addEventListener('click', () => {
+document.getElementById('ytvPipBtn')?.addEventListener('click', () => {
   toast('▶ Tap inside the video → browser menu → Picture in Picture');
 });
 
-document.getElementById('ytvCloseBtn').addEventListener('click', ytvStop);
+document.getElementById('ytvCloseBtn')?.addEventListener('click', ytvStop);
 
 // Prev / Next / Shuffle / Repeat controls
-document.getElementById('ytvPrevBtn').addEventListener('click', ytvPrev);
-document.getElementById('ytvNextBtn').addEventListener('click', ytvNext);
-document.getElementById('ytvShuffleBtn').addEventListener('click', () => {
+document.getElementById('ytvPrevBtn')?.addEventListener('click', ytvPrev);
+document.getElementById('ytvNextBtn')?.addEventListener('click', ytvNext);
+document.getElementById('ytvShuffleBtn')?.addEventListener('click', () => {
   ytState.shuffle = !ytState.shuffle;
   document.getElementById('ytvShuffleBtn').classList.toggle('active', ytState.shuffle);
   toast(ytState.shuffle ? '🔀 Shuffle ON' : '🔀 Shuffle OFF');
 });
-document.getElementById('ytvRepeatBtn').addEventListener('click', () => {
+document.getElementById('ytvRepeatBtn')?.addEventListener('click', () => {
   const btn = document.getElementById('ytvRepeatBtn');
   if (!ytState.repeat && !ytState.repeatAll) {
     ytState.repeat = true; ytState.repeatAll = false;
@@ -3576,17 +3641,17 @@ document.getElementById('ytvRepeatBtn').addEventListener('click', () => {
 });
 
 // Float player controls
-document.getElementById('ytFloatOpen').addEventListener('click',  () => switchView('youtube'));
-document.getElementById('ytFloatClose').addEventListener('click', ytvStop);
+document.getElementById('ytFloatOpen')?.addEventListener('click',  () => switchView('youtube'));
+document.getElementById('ytFloatClose')?.addEventListener('click', ytvStop);
 document.getElementById('ytFloatPrev')?.addEventListener('click', ytvPrev);
 document.getElementById('ytFloatNext')?.addEventListener('click', ytvNext);
 
 // Search
-document.getElementById('ytvSearchBtn').addEventListener('click', () => {
+document.getElementById('ytvSearchBtn')?.addEventListener('click', () => {
   const q = document.getElementById('ytvSearch').value.trim();
   if (q) ytvSearch(q);
 });
-document.getElementById('ytvSearch').addEventListener('keydown', e => {
+document.getElementById('ytvSearch')?.addEventListener('keydown', e => {
   if (e.key === 'Enter') { const q = e.target.value.trim(); if (q) ytvSearch(q); }
 });
 
