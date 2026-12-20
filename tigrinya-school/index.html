@@ -3198,7 +3198,7 @@
 
     <!-- Sign-In Panel -->
     <div id="authSigninPanel">
-      <input class="auth-input" id="siEmail" type="text" placeholder="Email or Student ID (ERI-XXXXXX)" autocomplete="username">
+      <input class="auth-input" id="siEmail" type="text" placeholder="Email or Student ID (ERI-…)" autocomplete="username">
       <input class="auth-input" id="siPass" type="password" placeholder="Password" autocomplete="current-password">
       <div class="auth-err" id="siErr"></div>
       <button class="auth-submit" id="siBtn">Sign In →</button>
@@ -10128,8 +10128,8 @@ function subscribeStudentControls(studentId) {
 
   loadBtn.addEventListener('click', async () => {
     const sid = idInput.value.trim().toUpperCase();
-    if (!/^ERI-\d{6}$/.test(sid)) {
-      msgEl.style.color = 'var(--red)'; msgEl.textContent = 'Enter a valid ERI-XXXXXX student ID'; return;
+    if (!/^ERI-(\d{6}|[A-Z2-9]{8})$/i.test(sid)) {
+      msgEl.style.color = 'var(--red)'; msgEl.textContent = 'Enter a valid student ID, starting ERI-'; return;
     }
     if (!_syncDb) { msgEl.style.color = 'var(--red)'; msgEl.textContent = 'Still connecting — try again in a moment'; return; }
     loadBtn.disabled = true; loadBtn.textContent = '…'; msgEl.textContent = '';
@@ -10205,7 +10205,7 @@ function subscribeStudentControls(studentId) {
 
   saveBtn.addEventListener('click', async () => {
     const sid = idInput.value.trim().toUpperCase();
-    if (!/^ERI-\d{6}$/.test(sid) || !_syncDb) return;
+    if (!/^ERI-(\d{6}|[A-Z2-9]{8})$/i.test(sid) || !_syncDb) return;
     saveBtn.disabled = true; saveBtn.textContent = 'Saving…'; msgEl.textContent = '';
     try {
       const activeTimeBtn = document.querySelector('.time-opt-btn.active');
@@ -11073,7 +11073,18 @@ document.getElementById('goSignUp').addEventListener('click', () =>
   switchPanel('authSignupPanel', ['authSigninPanel','authSuccessPanel'], 'r', 'Create your account to start learning'));
 
 function genStudentId() {
-  return 'ERI-' + String(Math.floor(100000 + Math.random() * 900000));
+  /* 8 characters from a 32-letter alphabet = ~1.1 trillion possibilities.
+     The old form was ERI- plus 6 digits: 900,000 ids, which a script can walk
+     in minutes, and studentLookup is publicly readable by design so that
+     signing in by id works before the user is authenticated. Existing ids keep
+     working - this only changes ids handed to new pupils.
+     I, O, 0 and 1 are left out so nobody mis-reads their own id. */
+  const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const r = new Uint32Array(8);
+  (window.crypto || window.msCrypto).getRandomValues(r);
+  let id = '';
+  for (let i = 0; i < 8; i++) id += A[r[i] % A.length];
+  return 'ERI-' + id;
 }
 
 function authErr(code) {
@@ -11155,7 +11166,7 @@ if (typeof firebase !== 'undefined' && typeof FIREBASE_CONFIG !== 'undefined') {
       btn.disabled = true; btn.textContent = 'Signing in…';
       try {
         // If it looks like a student ID, look up the email first
-        if (/^ERI-\d{6}$/i.test(identifier)) {
+        if (/^ERI-(\d{6}|[A-Z2-9]{8})$/i.test(identifier)) {
           if (!_syncDb) { errEl.textContent = 'App still loading — please wait a moment and try again.'; btn.disabled = false; btn.textContent = 'Sign In →'; return; }
           const sid = identifier.toUpperCase();
           let doc;
@@ -11185,7 +11196,7 @@ if (typeof firebase !== 'undefined' && typeof FIREBASE_CONFIG !== 'undefined') {
       let email = document.getElementById('siEmail').value.trim();
       const errEl = document.getElementById('siErr');
       if (!email) { errEl.style.color = 'var(--red)'; errEl.textContent = 'Enter your email or Student ID above first.'; return; }
-      if (/^ERI-\d{6}$/i.test(email)) {
+      if (/^ERI-(\d{6}|[A-Z2-9]{8})$/i.test(email)) {
         const doc = await _syncDb.collection('studentLookup').doc(email.toUpperCase()).get().catch(() => null);
         if (!doc || !doc.exists) { errEl.style.color = 'var(--red)'; errEl.textContent = 'No account found for that Student ID.'; return; }
         email = doc.data().email;
