@@ -381,11 +381,10 @@ const ES_NEW_WORDS = {
   },
   {
    "en": "Dress",
-   "rom": "Qemish",
-   "ti": "ቀሚሽ",
+   "rom": "Qemis",
+   "ti": "ቀሚስ",
    "new": false,
-   "src": "chris",
-   "check": true
+   "src": "chris"
   },
   {
    "en": "Shoes",
@@ -522,6 +521,14 @@ const ES_NEW_WORDS = {
    "new": false,
    "geez": "ማርኬት",
    "src": "book"
+  },
+  {
+   "en": "Kindergarten",
+   "rom": "Mewa'ali qol'u",
+   "ti": "መዋዓሊ ቆልዑ",
+   "new": false,
+   "src": "chris",
+   "check": true
   }
  ],
  "doing": [
@@ -817,13 +824,13 @@ const ES_DIALOGUES = {
     "who": "B",
     "en": "I am fine, thank you. And you?",
     "rom": "Tsbuq ale, yeqenyeley. Nsikha-ke?",
-    "ti": "ጽቡቕ ኣለኹ፣ የቐንየለይ። ንስኻኸ?"
+    "ti": "ጹቡቕ ኣለኹ፣ የቐንየለይ። ንስኻኸ?"
    },
    {
     "who": "A",
     "en": "I am fine too. What is your name?",
     "rom": "Aneuwn tsbuq. Simkha men iyu?",
-    "ti": "ኣነውን ጽቡቕ። ስምካ መን ኢዩ?"
+    "ti": "ኣነውን ጹቡቕ። ስምካ መን ኢዩ?"
    },
    {
     "who": "B",
@@ -1033,7 +1040,7 @@ const ES_DIALOGUES = {
     "who": "B",
     "en": "That is good work.",
     "rom": "Tsbuq sirah iyu.",
-    "ti": "ጽቡቕ ስራሕ ኢዩ።"
+    "ti": "ጹቡቕ ስራሕ ኢዩ።"
    },
    {
     "who": "A",

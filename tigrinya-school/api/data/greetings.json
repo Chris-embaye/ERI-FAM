@@ -15,8 +15,8 @@
     "eng": "How are you? (f)"
   },
   {
-    "tig": "ጽቡቕ",
-    "rom": "Ts'buq",
+    "tig": "ጹቡቕ",
+    "rom": "Tsubuq",
     "eng": "Fine / Good"
   },
   {
@@ -75,8 +75,8 @@
     "eng": "Goodbye"
   },
   {
-    "tig": "ምልላይና ጽቡቕ እዩ",
-    "rom": "Mllayna ts'buq iyu",
+    "tig": "ምልላይና ጹቡቕ እዩ",
+    "rom": "Mllayna tsubuq iyu",
     "eng": "Nice to meet you"
   },
   {
@@ -100,8 +100,8 @@
     "eng": "Very much"
   },
   {
-    "tig": "ኣዝዩ ጽቡቕ",
-    "rom": "Azyu ts'buq",
+    "tig": "ኣዝዩ ጹቡቕ",
+    "rom": "Azyu tsubuq",
     "eng": "Very good / Excellent"
   }
 ]
