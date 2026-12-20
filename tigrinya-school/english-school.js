@@ -492,127 +492,169 @@ const ES_NEW_WORDS = {
    "en": "To eat",
    "rom": "Mibla'",
    "ti": "ምብላዕ",
-   "new": true
+   "new": false,
+   "src": "book",
+   "geez": "ኢት"
   },
   {
    "en": "To drink",
    "rom": "Mistay",
    "ti": "ምስታይ",
-   "new": true
+   "new": false,
+   "src": "book",
+   "geez": "ድሪንክ"
   },
   {
    "en": "To sleep",
    "rom": "Midqas",
    "ti": "ምድቃስ",
-   "new": true
+   "new": false,
+   "src": "book",
+   "geez": "ስሊፕ"
   },
   {
    "en": "To go",
    "rom": "Mikhad",
    "ti": "ምኻድ",
-   "new": true
+   "new": false,
+   "src": "book",
+   "geez": "ጎ"
   },
   {
    "en": "To come",
    "rom": "Mimtsa'",
    "ti": "ምምጻእ",
-   "new": true
+   "new": false,
+   "src": "book",
+   "geez": "ካም"
   },
   {
    "en": "To work",
-   "rom": "Misrah",
-   "ti": "ምስራሕ",
-   "new": true
+   "rom": "Sirah / Misrah",
+   "ti": "ስራሕ / ምስራሕ",
+   "new": false,
+   "src": "book",
+   "geez": "ወርክ"
   },
   {
    "en": "To read",
    "rom": "Minbab",
    "ti": "ምንባብ",
-   "new": true
+   "new": false,
+   "src": "book",
+   "geez": "ሪድ"
   },
   {
    "en": "To write",
    "rom": "Mitshaf",
    "ti": "ምጽሓፍ",
-   "new": true
+   "new": false,
+   "src": "book",
+   "geez": "ራይት"
   },
   {
    "en": "To speak",
    "rom": "Mizrab",
    "ti": "ምዝራብ",
-   "new": true
+   "new": false,
+   "src": "book",
+   "geez": "ስፒክ"
   },
   {
    "en": "To listen",
    "rom": "Misma'",
    "ti": "ምስማዕ",
-   "new": true
+   "new": false,
+   "src": "book",
+   "geez": "ሊሰን"
   },
   {
    "en": "To see",
    "rom": "Mir'ay",
    "ti": "ምርኣይ",
-   "new": true
+   "new": false,
+   "src": "book",
+   "geez": "ሲ"
   },
   {
    "en": "To buy",
-   "rom": "Migza'",
-   "ti": "ምግዛእ",
-   "new": true
+   "rom": "Mi'dag",
+   "ti": "ምዕዳግ",
+   "new": false,
+   "src": "book",
+   "geez": "ባይ"
   },
   {
    "en": "To sell",
    "rom": "Mishat",
    "ti": "ምሻጥ",
-   "new": true
+   "new": false,
+   "src": "book",
+   "geez": "ሰል"
   },
   {
    "en": "To wash",
    "rom": "Mihtsab",
    "ti": "ምሕጻብ",
-   "new": true
+   "new": false,
+   "src": "book",
+   "geez": "ዋሽ"
   },
   {
    "en": "To cook",
-   "rom": "Mibsal",
-   "ti": "ምብሳል",
-   "new": true
+   "rom": "Midlaw migbi",
+   "ti": "ምድላው ምግቢ",
+   "new": false,
+   "src": "book",
+   "geez": "ኩክ"
   },
   {
    "en": "To open",
-   "rom": "Mikhfat",
-   "ti": "ምኽፋት",
-   "new": true
+   "rom": "Mikhfat / Kfut",
+   "ti": "ምኽፋት / ክፉት",
+   "new": false,
+   "src": "book",
+   "geez": "ኦፐን"
   },
   {
    "en": "To close",
    "rom": "Mi'tsaw",
    "ti": "ምዕጻው",
-   "new": true
+   "new": false,
+   "src": "book",
+   "geez": "ክሎዝ"
   },
   {
    "en": "To sit",
    "rom": "Miqmat",
    "ti": "ምቕማጥ",
-   "new": true
+   "new": false,
+   "src": "book",
+   "geez": "ሲት"
   },
   {
    "en": "To run",
    "rom": "Miguyay",
    "ti": "ምጉያይ",
-   "new": true
+   "new": false,
+   "src": "book",
+   "geez": "ራን"
   },
   {
    "en": "To help",
-   "rom": "Mihgaz",
-   "ti": "ምሕጋዝ",
-   "new": true
+   "rom": "Mihgaz / Hagez",
+   "ti": "ምሕጋዝ / ሓገዝ",
+   "new": false,
+   "src": "book",
+   "geez": "ሄልፕ"
   },
   {
    "en": "To learn / teach",
    "rom": "Mimhar",
    "ti": "ምምሃር",
-   "new": true
+   "new": false,
+   "src": "book",
+   "geez": "ለርን"
   }
  ],
  "time": [
