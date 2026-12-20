@@ -1,0 +1,1313 @@
+/* ═══════════════════════════════════════════════════════════════
+   ENGLISH SCHOOL — for adult (parent) accounts
+   Step-by-step English for Tigrinya speakers.
+
+   Every word is shown in the three-line form:
+       English   /   Tigrinya in English letters   /   Tigrinya
+
+   Units whose `source` starts with "src:" pull their words from the
+   app's existing VOCAB at run time, so those stay a single source of
+   truth and cannot drift. Units with "new:" use the list below.
+   Entries marked new:true were authored for this feature and have NOT
+   been checked by a native speaker — the UI flags them so they can be
+   verified before they are taught as fact.
+   ═══════════════════════════════════════════════════════════════ */
+const ES_LEVELS = {"1": "First words", "2": "People", "3": "Home", "4": "The world", "5": "Doing things", "6": "Talking one on one"};
+
+const ES_NEW_WORDS = {
+ "house": [
+  {
+   "en": "House / Home",
+   "rom": "Geza",
+   "ti": "ገዛ",
+   "new": true
+  },
+  {
+   "en": "Room",
+   "rom": "Kifli",
+   "ti": "ክፍሊ",
+   "new": true
+  },
+  {
+   "en": "Door",
+   "rom": "Ma'tso",
+   "ti": "ማዕጾ",
+   "new": true
+  },
+  {
+   "en": "Window",
+   "rom": "Meskot",
+   "ti": "መስኮት",
+   "new": true
+  },
+  {
+   "en": "Kitchen",
+   "rom": "Kishne",
+   "ti": "ክሽነ",
+   "new": true
+  },
+  {
+   "en": "Bedroom",
+   "rom": "Medeqesi kifli",
+   "ti": "መደቀሲ ክፍሊ",
+   "new": true
+  },
+  {
+   "en": "Bathroom / Toilet",
+   "rom": "Shiqaq",
+   "ti": "ሽቓቕ",
+   "new": true
+  },
+  {
+   "en": "Roof",
+   "rom": "Nahsi",
+   "ti": "ናሕሲ",
+   "new": true
+  },
+  {
+   "en": "Wall",
+   "rom": "Mendeq",
+   "ti": "መንደቕ",
+   "new": true
+  },
+  {
+   "en": "Floor",
+   "rom": "Bayta",
+   "ti": "ባይታ",
+   "new": true
+  },
+  {
+   "en": "Stairs",
+   "rom": "Dereja",
+   "ti": "ደረጃ",
+   "new": true
+  },
+  {
+   "en": "Gate / Compound",
+   "rom": "Hagher",
+   "ti": "ሓጹር",
+   "new": true
+  }
+ ],
+ "furniture": [
+  {
+   "en": "Bed",
+   "rom": "Arat",
+   "ti": "ዓራት",
+   "new": true
+  },
+  {
+   "en": "Chair",
+   "rom": "Wenber",
+   "ti": "ወንበር",
+   "new": true
+  },
+  {
+   "en": "Table",
+   "rom": "Tawla",
+   "ti": "ጣውላ",
+   "new": true
+  },
+  {
+   "en": "Cupboard / Shelf",
+   "rom": "Kebhi",
+   "ti": "ከብሒ",
+   "new": true
+  },
+  {
+   "en": "Mirror",
+   "rom": "Mer'aya",
+   "ti": "መረኣያ",
+   "new": true
+  },
+  {
+   "en": "Lamp / Light",
+   "rom": "Mebrahti",
+   "ti": "መብራህቲ",
+   "new": true
+  },
+  {
+   "en": "Blanket",
+   "rom": "Koberta",
+   "ti": "ኮቦርታ",
+   "new": true
+  },
+  {
+   "en": "Pillow",
+   "rom": "Meter'as",
+   "ti": "መተርኣስ",
+   "new": true
+  },
+  {
+   "en": "Carpet / Mat",
+   "rom": "Mintsaf",
+   "ti": "ምንጻፍ",
+   "new": true
+  },
+  {
+   "en": "Broom",
+   "rom": "Metregi",
+   "ti": "መጥረጊ",
+   "new": true
+  },
+  {
+   "en": "Key",
+   "rom": "Meftih",
+   "ti": "መፍትሕ",
+   "new": true
+  },
+  {
+   "en": "Clock / Watch",
+   "rom": "Se'at",
+   "ti": "ሰዓት",
+   "new": true
+  }
+ ],
+ "kitchen": [
+  {
+   "en": "Water",
+   "rom": "May",
+   "ti": "ማይ",
+   "new": true
+  },
+  {
+   "en": "Fire",
+   "rom": "Hawi",
+   "ti": "ሓዊ",
+   "new": true
+  },
+  {
+   "en": "Pot",
+   "rom": "Disti",
+   "ti": "ድስቲ",
+   "new": true
+  },
+  {
+   "en": "Plate",
+   "rom": "Shehani",
+   "ti": "ሸሓኒ",
+   "new": true
+  },
+  {
+   "en": "Cup",
+   "rom": "Kubaya",
+   "ti": "ኩባያ",
+   "new": true
+  },
+  {
+   "en": "Glass",
+   "rom": "Birchqo",
+   "ti": "ብርጭቆ",
+   "new": true
+  },
+  {
+   "en": "Spoon",
+   "rom": "Manka",
+   "ti": "ማንካ",
+   "new": true
+  },
+  {
+   "en": "Knife",
+   "rom": "Kara",
+   "ti": "ካራ",
+   "new": true
+  },
+  {
+   "en": "Fork",
+   "rom": "Farketa",
+   "ti": "ፋርኬታ",
+   "new": true
+  },
+  {
+   "en": "Salt",
+   "rom": "Chew",
+   "ti": "ጨው",
+   "new": true
+  },
+  {
+   "en": "Bread",
+   "rom": "Bani",
+   "ti": "ባኒ",
+   "new": true
+  },
+  {
+   "en": "Milk",
+   "rom": "Tseba",
+   "ti": "ጸባ",
+   "new": true
+  },
+  {
+   "en": "Coffee",
+   "rom": "Bun",
+   "ti": "ቡን",
+   "new": true
+  },
+  {
+   "en": "Tea",
+   "rom": "Shahi",
+   "ti": "ሻሂ",
+   "new": true
+  },
+  {
+   "en": "Sugar",
+   "rom": "Shukor",
+   "ti": "ሹኮር",
+   "new": true
+  },
+  {
+   "en": "Oil",
+   "rom": "Zeyti",
+   "ti": "ዘይቲ",
+   "new": true
+  },
+  {
+   "en": "Egg",
+   "rom": "Inquaqho",
+   "ti": "እንቋቕሖ",
+   "new": true
+  },
+  {
+   "en": "Meat",
+   "rom": "Siga",
+   "ti": "ስጋ",
+   "new": true
+  }
+ ],
+ "clothes": [
+  {
+   "en": "Clothes",
+   "rom": "Kidan",
+   "ti": "ክዳን",
+   "new": true
+  },
+  {
+   "en": "Shirt",
+   "rom": "Kamcha",
+   "ti": "ካምቻ",
+   "new": true
+  },
+  {
+   "en": "Trousers",
+   "rom": "Sire",
+   "ti": "ስረ",
+   "new": true
+  },
+  {
+   "en": "Dress",
+   "rom": "Qemish",
+   "ti": "ቀሚሽ",
+   "new": true
+  },
+  {
+   "en": "Shoes",
+   "rom": "Sa'ni",
+   "ti": "ሳእኒ",
+   "new": true
+  },
+  {
+   "en": "Socks",
+   "rom": "Kalsi",
+   "ti": "ካልሲ",
+   "new": true
+  },
+  {
+   "en": "Hat / Cap",
+   "rom": "Qob'e",
+   "ti": "ቆብዕ",
+   "new": true
+  },
+  {
+   "en": "Jacket / Coat",
+   "rom": "Jaket",
+   "ti": "ጃኬት",
+   "new": true
+  },
+  {
+   "en": "Belt",
+   "rom": "Qinat",
+   "ti": "ቅናት",
+   "new": true
+  },
+  {
+   "en": "Shawl (traditional)",
+   "rom": "Netsela",
+   "ti": "ነጸላ",
+   "new": true
+  }
+ ],
+ "things": [
+  {
+   "en": "Phone",
+   "rom": "Telefon",
+   "ti": "ተሌፎን",
+   "new": true
+  },
+  {
+   "en": "Money",
+   "rom": "Genzeb",
+   "ti": "ገንዘብ",
+   "new": true
+  },
+  {
+   "en": "Bag",
+   "rom": "Borsa",
+   "ti": "ቦርሳ",
+   "new": true
+  },
+  {
+   "en": "Book",
+   "rom": "Metshaf",
+   "ti": "መጽሓፍ",
+   "new": true
+  },
+  {
+   "en": "Pen",
+   "rom": "Bir'i",
+   "ti": "ብርዒ",
+   "new": true
+  },
+  {
+   "en": "Paper",
+   "rom": "Wereqet",
+   "ti": "ወረቐት",
+   "new": true
+  },
+  {
+   "en": "Soap",
+   "rom": "Samuna",
+   "ti": "ሳሙና",
+   "new": true
+  },
+  {
+   "en": "Towel",
+   "rom": "Fota",
+   "ti": "ፎጣ",
+   "new": true
+  },
+  {
+   "en": "Medicine",
+   "rom": "Medhanit",
+   "ti": "መድሃኒት",
+   "new": true
+  },
+  {
+   "en": "Table salt / Market",
+   "rom": "Guhaye",
+   "ti": "ዕዳጋ",
+   "new": true
+  }
+ ],
+ "doing": [
+  {
+   "en": "To eat",
+   "rom": "Mibla'",
+   "ti": "ምብላዕ",
+   "new": true
+  },
+  {
+   "en": "To drink",
+   "rom": "Mistay",
+   "ti": "ምስታይ",
+   "new": true
+  },
+  {
+   "en": "To sleep",
+   "rom": "Midqas",
+   "ti": "ምድቃስ",
+   "new": true
+  },
+  {
+   "en": "To go",
+   "rom": "Mikhad",
+   "ti": "ምኻድ",
+   "new": true
+  },
+  {
+   "en": "To come",
+   "rom": "Mimtsa'",
+   "ti": "ምምጻእ",
+   "new": true
+  },
+  {
+   "en": "To work",
+   "rom": "Misrah",
+   "ti": "ምስራሕ",
+   "new": true
+  },
+  {
+   "en": "To read",
+   "rom": "Minbab",
+   "ti": "ምንባብ",
+   "new": true
+  },
+  {
+   "en": "To write",
+   "rom": "Mitshaf",
+   "ti": "ምጽሓፍ",
+   "new": true
+  },
+  {
+   "en": "To speak",
+   "rom": "Mizrab",
+   "ti": "ምዝራብ",
+   "new": true
+  },
+  {
+   "en": "To listen",
+   "rom": "Misma'",
+   "ti": "ምስማዕ",
+   "new": true
+  },
+  {
+   "en": "To see",
+   "rom": "Mir'ay",
+   "ti": "ምርኣይ",
+   "new": true
+  },
+  {
+   "en": "To buy",
+   "rom": "Migza'",
+   "ti": "ምግዛእ",
+   "new": true
+  },
+  {
+   "en": "To sell",
+   "rom": "Mishat",
+   "ti": "ምሻጥ",
+   "new": true
+  },
+  {
+   "en": "To wash",
+   "rom": "Mihtsab",
+   "ti": "ምሕጻብ",
+   "new": true
+  },
+  {
+   "en": "To cook",
+   "rom": "Mibsal",
+   "ti": "ምብሳል",
+   "new": true
+  },
+  {
+   "en": "To open",
+   "rom": "Mikhfat",
+   "ti": "ምኽፋት",
+   "new": true
+  },
+  {
+   "en": "To close",
+   "rom": "Mi'tsaw",
+   "ti": "ምዕጻው",
+   "new": true
+  },
+  {
+   "en": "To sit",
+   "rom": "Miqmat",
+   "ti": "ምቕማጥ",
+   "new": true
+  },
+  {
+   "en": "To run",
+   "rom": "Miguyay",
+   "ti": "ምጉያይ",
+   "new": true
+  },
+  {
+   "en": "To help",
+   "rom": "Mihgaz",
+   "ti": "ምሕጋዝ",
+   "new": true
+  },
+  {
+   "en": "To learn / teach",
+   "rom": "Mimhar",
+   "ti": "ምምሃር",
+   "new": true
+  }
+ ],
+ "time": [
+  {
+   "en": "Today",
+   "rom": "Lomi",
+   "ti": "ሎሚ",
+   "new": true
+  },
+  {
+   "en": "Tomorrow",
+   "rom": "Tsibah",
+   "ti": "ጽባሕ",
+   "new": true
+  },
+  {
+   "en": "Yesterday",
+   "rom": "Timali",
+   "ti": "ትማሊ",
+   "new": true
+  },
+  {
+   "en": "Now",
+   "rom": "Hiji",
+   "ti": "ሕጂ",
+   "new": true
+  },
+  {
+   "en": "Morning",
+   "rom": "Nigho",
+   "ti": "ንግሆ",
+   "new": true
+  },
+  {
+   "en": "Afternoon",
+   "rom": "Dihri qetri",
+   "ti": "ድሕሪ ቀትሪ",
+   "new": true
+  },
+  {
+   "en": "Evening",
+   "rom": "Mishet",
+   "ti": "ምሸት",
+   "new": true
+  },
+  {
+   "en": "Night",
+   "rom": "Leyti",
+   "ti": "ለይቲ",
+   "new": true
+  },
+  {
+   "en": "Sun",
+   "rom": "Tsehay",
+   "ti": "ጸሓይ",
+   "new": true
+  },
+  {
+   "en": "Rain",
+   "rom": "Zinab",
+   "ti": "ዝናብ",
+   "new": true
+  },
+  {
+   "en": "Wind",
+   "rom": "Nifas",
+   "ti": "ንፋስ",
+   "new": true
+  },
+  {
+   "en": "Cold",
+   "rom": "Quri",
+   "ti": "ቁሪ",
+   "new": true
+  },
+  {
+   "en": "Hot",
+   "rom": "Wa'i",
+   "ti": "ዋዒ",
+   "new": true
+  }
+ ]
+};
+
+const ES_DIALOGUES = {
+ "meeting": {
+  "title": "Meeting someone",
+  "emoji": "👋",
+  "lines": [
+   {
+    "who": "A",
+    "en": "Hello! How are you?",
+    "rom": "Selam! Kemey alekha?",
+    "ti": "ሰላም! ከመይ ኣለኻ?"
+   },
+   {
+    "who": "B",
+    "en": "I am fine, thank you. And you?",
+    "rom": "Tsbuq ale, yeqenyeley. Nsikha-ke?",
+    "ti": "ጽቡቕ ኣለኹ፣ የቐንየለይ። ንስኻኸ?"
+   },
+   {
+    "who": "A",
+    "en": "I am fine too. What is your name?",
+    "rom": "Aneuwn tsbuq. Simkha men iyu?",
+    "ti": "ኣነውን ጽቡቕ። ስምካ መን ኢዩ?"
+   },
+   {
+    "who": "B",
+    "en": "My name is Dawit. And you?",
+    "rom": "Simey Dawit iyu. Nsikha-ke?",
+    "ti": "ስመይ ዳዊት ኢዩ። ንስኻኸ?"
+   },
+   {
+    "who": "A",
+    "en": "I am Sara. Nice to meet you.",
+    "rom": "Ane Sara iye. Bmilaleyna tekhebire.",
+    "ti": "ኣነ ሳራ እየ። ብምልላይና ተሓጒሰ።"
+   },
+   {
+    "who": "B",
+    "en": "Nice to meet you too.",
+    "rom": "Aneuwn bmilaleyna tekhebire.",
+    "ti": "ኣነውን ብምልላይና ተሓጒሰ።"
+   }
+  ]
+ },
+ "shop": {
+  "title": "At the shop",
+  "emoji": "🛒",
+  "lines": [
+   {
+    "who": "A",
+    "en": "Good morning. Can you help me?",
+    "rom": "Dehan wiAlkha. Kthagzeni tikhil do?",
+    "ti": "ደሓን ውዒልካ። ክትሕግዘኒ ትኽእል ዶ?"
+   },
+   {
+    "who": "B",
+    "en": "Yes, of course. What do you need?",
+    "rom": "Iwe, bteKhalay. Entay tedeli?",
+    "ti": "እወ፣ ብተኻላይ። እንታይ ትደሊ?"
+   },
+   {
+    "who": "A",
+    "en": "I need bread and milk.",
+    "rom": "Bani in tseba in idelye.",
+    "ti": "ባንን ጸባን እደልየ።"
+   },
+   {
+    "who": "B",
+    "en": "Here you are. That is fifty nakfa.",
+    "rom": "Ineho. Hamsa nakfa iyu.",
+    "ti": "እንሄ። ሓምሳ ናቕፋ ኢዩ።"
+   },
+   {
+    "who": "A",
+    "en": "Here is the money. Thank you.",
+    "rom": "Genzeb ineho. Yeqenyeley.",
+    "ti": "ገንዘብ እንሄ። የቐንየለይ።"
+   },
+   {
+    "who": "B",
+    "en": "Thank you. Goodbye.",
+    "rom": "Yeqenyeley. Dehan kun.",
+    "ti": "የቐንየለይ። ደሓን ኩን።"
+   }
+  ]
+ },
+ "directions": {
+  "title": "Asking the way",
+  "emoji": "🧭",
+  "lines": [
+   {
+    "who": "A",
+    "en": "Excuse me, where is the hospital?",
+    "rom": "Yiqreta, hospital abey alo?",
+    "ti": "ይቕረታ፣ ሆስፒታል ኣበይ ኣሎ?"
+   },
+   {
+    "who": "B",
+    "en": "Go straight, then turn right.",
+    "rom": "Qetsil bel, dihri-u nab yeman tatew.",
+    "ti": "ቀጺል በል፣ ድሕሪኡ ናብ የማን ታጠው።"
+   },
+   {
+    "who": "A",
+    "en": "Is it far?",
+    "rom": "Rehuq do iyu?",
+    "ti": "ርሑቕ ዶ ኢዩ?"
+   },
+   {
+    "who": "B",
+    "en": "No, it is near. Ten minutes.",
+    "rom": "Aykonen, qerib iyu. Aserte deqiq.",
+    "ti": "ኣይኮነን፣ ቀረባ ኢዩ። ዓሰርተ ደቒቕ።"
+   },
+   {
+    "who": "A",
+    "en": "Thank you very much.",
+    "rom": "Bizuh yeqenyeley.",
+    "ti": "ብዙሕ የቐንየለይ።"
+   }
+  ]
+ },
+ "doctor": {
+  "title": "At the doctor",
+  "emoji": "🩺",
+  "lines": [
+   {
+    "who": "A",
+    "en": "Good morning, doctor.",
+    "rom": "Dehan wiAlkum, hakim.",
+    "ti": "ደሓን ውዒልኩም፣ ሓኪም።"
+   },
+   {
+    "who": "B",
+    "en": "Good morning. What is the problem?",
+    "rom": "Dehan wiAlka. Entay tsegem alekha?",
+    "ti": "ደሓን ውዒልካ። እንታይ ጸገም ኣለካ?"
+   },
+   {
+    "who": "A",
+    "en": "My head hurts and I am tired.",
+    "rom": "Re'sey yihmeni alo in dekime alekhu in.",
+    "ti": "ርእሰይ ይሕመኒ ኣሎን ደኺመ ኣለኹን።"
+   },
+   {
+    "who": "B",
+    "en": "Since when?",
+    "rom": "Kab mas'i?",
+    "ti": "ካብ መዓስ?"
+   },
+   {
+    "who": "A",
+    "en": "Since yesterday.",
+    "rom": "Kab timali.",
+    "ti": "ካብ ትማሊ።"
+   },
+   {
+    "who": "B",
+    "en": "Take this medicine and rest.",
+    "rom": "Izi medhanit wsed in Arf in.",
+    "ti": "እዚ መድሃኒት ውሰድን ዕረፍን።"
+   }
+  ]
+ },
+ "phone": {
+  "title": "On the phone",
+  "emoji": "📞",
+  "lines": [
+   {
+    "who": "A",
+    "en": "Hello, is this Dawit?",
+    "rom": "Selam, Dawit dikha?",
+    "ti": "ሰላም፣ ዳዊት ዲኻ?"
+   },
+   {
+    "who": "B",
+    "en": "Yes, speaking. Who is this?",
+    "rom": "Iwe, ane iye. Men ikha?",
+    "ti": "እወ፣ ኣነ እየ። መን ኢኻ?"
+   },
+   {
+    "who": "A",
+    "en": "It is Sara. Are you busy?",
+    "rom": "Sara iye. TeSisikha dikha?",
+    "ti": "ሳራ እየ። ተጸሚድካ ዲኻ?"
+   },
+   {
+    "who": "B",
+    "en": "No. Tell me.",
+    "rom": "Aykonen. Negreni.",
+    "ti": "ኣይኮነን። ንገረኒ።"
+   },
+   {
+    "who": "A",
+    "en": "Can we meet tomorrow?",
+    "rom": "Tsibah kninaqeyey nikhil do?",
+    "ti": "ጽባሕ ክንራኸብ ንኽእል ዶ?"
+   },
+   {
+    "who": "B",
+    "en": "Yes, in the morning. See you.",
+    "rom": "Iwe, nigho. Keman kirakheb.",
+    "ti": "እወ፣ ንግሆ። ክሳብ ክንራኸብ።"
+   }
+  ]
+ },
+ "work": {
+  "title": "Talking about work",
+  "emoji": "💼",
+  "lines": [
+   {
+    "who": "A",
+    "en": "What work do you do?",
+    "rom": "Entay sirah tsiErh?",
+    "ti": "እንታይ ስራሕ ትሰርሕ?"
+   },
+   {
+    "who": "B",
+    "en": "I am a teacher. And you?",
+    "rom": "Ane memhir iye. Nsikha-ke?",
+    "ti": "ኣነ መምህር እየ። ንስኻኸ?"
+   },
+   {
+    "who": "A",
+    "en": "I work in a hospital. I am a nurse.",
+    "rom": "Ane ab hospital isirh. Nersi iye.",
+    "ti": "ኣነ ኣብ ሆስፒታል እሰርሕ። ነርሲ እየ።"
+   },
+   {
+    "who": "B",
+    "en": "That is good work.",
+    "rom": "Tsbuq sirah iyu.",
+    "ti": "ጽቡቕ ስራሕ ኢዩ።"
+   },
+   {
+    "who": "A",
+    "en": "Thank you. I like it.",
+    "rom": "Yeqenyeley. Yifetweni iyu.",
+    "ti": "የቐንየለይ። ይፈትወኒ ኢዩ።"
+   }
+  ]
+ }
+};
+
+const ES_UNITS = [
+ {
+  "level": 1,
+  "id": "u1",
+  "title": "Hello and goodbye",
+  "emoji": "👋",
+  "source": "src:greetings",
+  "goal": "Say hello, thank you and goodbye.",
+  "dialogue": "meeting"
+ },
+ {
+  "level": 1,
+  "id": "u2",
+  "title": "Everyday sentences",
+  "emoji": "💬",
+  "source": "src:phrases",
+  "goal": "The sentences you need first.",
+  "dialogue": null
+ },
+ {
+  "level": 1,
+  "id": "u3",
+  "title": "Numbers",
+  "emoji": "🔢",
+  "source": "src:numbers",
+  "goal": "Count, and say how much.",
+  "dialogue": null
+ },
+ {
+  "level": 1,
+  "id": "u4",
+  "title": "Days and months",
+  "emoji": "📅",
+  "source": "src:days+months",
+  "goal": "Talk about when.",
+  "dialogue": null
+ },
+ {
+  "level": 2,
+  "id": "u5",
+  "title": "Family and people",
+  "emoji": "👨‍👩‍👧",
+  "source": "src:family",
+  "goal": "Name the people around you.",
+  "dialogue": null
+ },
+ {
+  "level": 2,
+  "id": "u6",
+  "title": "The body",
+  "emoji": "🫀",
+  "source": "src:body",
+  "goal": "Name parts of the body.",
+  "dialogue": "doctor"
+ },
+ {
+  "level": 2,
+  "id": "u7",
+  "title": "Feelings",
+  "emoji": "😊",
+  "source": "src:emotions",
+  "goal": "Say how you feel.",
+  "dialogue": null
+ },
+ {
+  "level": 2,
+  "id": "u8",
+  "title": "Jobs",
+  "emoji": "👷",
+  "source": "src:jobs",
+  "goal": "Talk about work.",
+  "dialogue": "work"
+ },
+ {
+  "level": 3,
+  "id": "u9",
+  "title": "The house",
+  "emoji": "🏠",
+  "source": "new:house",
+  "goal": "Rooms and parts of a home.",
+  "dialogue": null
+ },
+ {
+  "level": 3,
+  "id": "u10",
+  "title": "Furniture and things at home",
+  "emoji": "🛏",
+  "source": "new:furniture",
+  "goal": "What is in each room.",
+  "dialogue": null
+ },
+ {
+  "level": 3,
+  "id": "u11",
+  "title": "In the kitchen",
+  "emoji": "🍳",
+  "source": "new:kitchen",
+  "goal": "Cooking, eating and drinking.",
+  "dialogue": null
+ },
+ {
+  "level": 3,
+  "id": "u12",
+  "title": "Clothes",
+  "emoji": "👕",
+  "source": "new:clothes",
+  "goal": "What you wear.",
+  "dialogue": null
+ },
+ {
+  "level": 4,
+  "id": "u13",
+  "title": "Food and drink",
+  "emoji": "🍽",
+  "source": "src:food",
+  "goal": "Order and ask for food.",
+  "dialogue": "shop"
+ },
+ {
+  "level": 4,
+  "id": "u14",
+  "title": "Animals",
+  "emoji": "🐘",
+  "source": "src:animals",
+  "goal": "Living things around you.",
+  "dialogue": null
+ },
+ {
+  "level": 4,
+  "id": "u15",
+  "title": "Colours",
+  "emoji": "🎨",
+  "source": "src:colors",
+  "goal": "Describe what you see.",
+  "dialogue": null
+ },
+ {
+  "level": 4,
+  "id": "u16",
+  "title": "Places and travel",
+  "emoji": "📍",
+  "source": "src:places+transport",
+  "goal": "Get around town.",
+  "dialogue": "directions"
+ },
+ {
+  "level": 5,
+  "id": "u17",
+  "title": "Things you use every day",
+  "emoji": "🎒",
+  "source": "new:things",
+  "goal": "Objects you carry and use.",
+  "dialogue": null
+ },
+ {
+  "level": 5,
+  "id": "u18",
+  "title": "Doing things",
+  "emoji": "🏃",
+  "source": "new:doing",
+  "goal": "Actions, in the 'to ...' form.",
+  "dialogue": null
+ },
+ {
+  "level": 5,
+  "id": "u19",
+  "title": "More actions",
+  "emoji": "🤸",
+  "source": "src:verbs",
+  "goal": "Actions already in the app.",
+  "dialogue": null
+ },
+ {
+  "level": 5,
+  "id": "u20",
+  "title": "Time and weather",
+  "emoji": "🌤",
+  "source": "new:time",
+  "goal": "Today, tomorrow, and the weather.",
+  "dialogue": null
+ },
+ {
+  "level": 6,
+  "id": "u21",
+  "title": "Meeting someone",
+  "emoji": "🤝",
+  "source": "dlg",
+  "goal": "Practise a real conversation.",
+  "dialogue": "meeting"
+ },
+ {
+  "level": 6,
+  "id": "u22",
+  "title": "At the shop",
+  "emoji": "🛒",
+  "source": "dlg",
+  "goal": "Practise a real conversation.",
+  "dialogue": "shop"
+ },
+ {
+  "level": 6,
+  "id": "u23",
+  "title": "Asking the way",
+  "emoji": "🧭",
+  "source": "dlg",
+  "goal": "Practise a real conversation.",
+  "dialogue": "directions"
+ },
+ {
+  "level": 6,
+  "id": "u24",
+  "title": "On the phone",
+  "emoji": "📞",
+  "source": "dlg",
+  "goal": "Practise a real conversation.",
+  "dialogue": "phone"
+ }
+];
+
+/* ─── progress (local; mirrors how the rest of the app stores state) ─── */
+const ES_KEY = 'fidel-english-progress';
+function esLoad() { try { return JSON.parse(localStorage.getItem(ES_KEY) || '{}'); } catch { return {}; } }
+function esSave(p) { try { localStorage.setItem(ES_KEY, JSON.stringify(p)); } catch {} }
+let esProgress = esLoad();
+let esOpenUnit = null;
+
+/* Resolve a unit's words. "src:a+b" pulls live from VOCAB so the app's
+   vetted vocabulary stays the single source of truth. */
+function esWords(unit) {
+  const s = unit.source || '';
+  if (s.startsWith('new:')) return ES_NEW_WORDS[s.slice(4)] || [];
+  if (s.startsWith('src:')) {
+    const V = (typeof VOCAB !== 'undefined') ? VOCAB : {};
+    return s.slice(4).split('+').flatMap(k => (V[k] || []).map(x => ({
+      en: x.eng, rom: x.rom, ti: x.tig, new: false
+    })));
+  }
+  return [];
+}
+
+/* Speak English with an English voice; Tigrinya falls back to the app's speak(). */
+function esSpeakEn(text) {
+  if (!('speechSynthesis' in window)) return;
+  try {
+    const u = new SpeechSynthesisUtterance(text.replace(/\s*\/\s*/g, ', '));
+    const v = (speechSynthesis.getVoices() || []).find(x => x.lang && x.lang.startsWith('en'));
+    if (v) u.voice = v;
+    u.lang = v ? v.lang : 'en-US';
+    u.rate = 0.8;
+    speechSynthesis.cancel();
+    speechSynthesis.speak(u);
+  } catch {}
+}
+function esSpeakTi(text) { if (typeof speak === 'function') speak(text); }
+
+function esEsc(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+                  .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+
+/* ─── rendering ─── */
+function esRender() {
+  const host = document.getElementById('esBody');
+  if (!host) return;
+
+  const done = ES_UNITS.filter(u => esProgress[u.id]).length;
+  const pct  = Math.round(done / ES_UNITS.length * 100);
+  document.getElementById('esProgFill').style.width = pct + '%';
+  document.getElementById('esProgText').textContent =
+    done + ' of ' + ES_UNITS.length + ' lessons done';
+
+  let html = '';
+  for (const lvl of Object.keys(ES_LEVELS)) {
+    const units = ES_UNITS.filter(u => String(u.level) === String(lvl));
+    if (!units.length) continue;
+    html += '<div class="es-level"><span class="es-level-n">Step ' + lvl + '</span>'
+          + esEsc(ES_LEVELS[lvl]) + '</div>';
+    for (const u of units) html += esUnitCard(u);
+  }
+  host.innerHTML = html;
+}
+
+function esUnitCard(u) {
+  const open  = esOpenUnit === u.id;
+  const done  = !!esProgress[u.id];
+  const words = esWords(u);
+  const dlg   = u.dialogue ? ES_DIALOGUES[u.dialogue] : null;
+  const count = u.source === 'dlg'
+    ? (dlg ? dlg.lines.length + ' lines' : '')
+    : words.length + ' words';
+
+  let h = '<div class="es-unit' + (open ? ' open' : '') + '">'
+    + '<button class="es-unit-head" data-es-unit="' + u.id + '">'
+    +   '<span class="es-emoji">' + u.emoji + '</span>'
+    +   '<span class="es-meta"><span class="es-title">' + esEsc(u.title) + '</span>'
+    +     '<span class="es-goal">' + esEsc(u.goal) + '</span></span>'
+    +   '<span class="es-right">' + (done ? '<span class="es-done">✓</span>' : '')
+    +     '<span class="es-count">' + count + '</span></span>'
+    + '</button>';
+
+  if (open) {
+    h += '<div class="es-unit-body">';
+    if (u.source !== 'dlg') {
+      h += '<div class="es-words">' + words.map(esWordCard).join('') + '</div>';
+      if (words.some(x => x.new)) {
+        h += '<p class="es-review">⚠ The Tigrinya in this lesson was drafted for '
+           + 'this feature and still needs a native speaker to check it.</p>';
+      }
+    }
+    if (dlg) {
+      h += '<div class="es-dlg-title">' + dlg.emoji + ' ' + esEsc(dlg.title) + '</div>'
+         + '<div class="es-dlg">' + dlg.lines.map(esDlgLine).join('') + '</div>'
+         + '<p class="es-review">⚠ This conversation was drafted for this feature '
+         + 'and still needs a native speaker to check it.</p>';
+    }
+    h += '<button class="es-complete" data-es-done="' + u.id + '">'
+       + (done ? 'Mark as not done' : '✓ I have learned this') + '</button></div>';
+  }
+  return h + '</div>';
+}
+
+/* The three-line card: English / Tigrinya in English letters / Tigrinya */
+function esWordCard(x) {
+  return '<div class="es-word" data-es-en="' + esEsc(x.en) + '" data-es-ti="' + esEsc(x.ti) + '">'
+       +   '<div class="es-en">' + esEsc(x.en) + '</div>'
+       +   '<div class="es-rom">' + esEsc(x.rom || '') + '</div>'
+       +   '<div class="es-ti">' + esEsc(x.ti) + '</div>'
+       +   '<div class="es-spk"><span class="es-spk-en">🔊 English</span>'
+       +     '<span class="es-spk-ti">ፊደል</span></div>'
+       + '</div>';
+}
+
+function esDlgLine(l) {
+  return '<div class="es-line es-' + (l.who === 'A' ? 'a' : 'b') + '"'
+       + ' data-es-en="' + esEsc(l.en) + '" data-es-ti="' + esEsc(l.ti) + '">'
+       +   '<div class="es-en">' + esEsc(l.en) + '</div>'
+       +   '<div class="es-rom">' + esEsc(l.rom) + '</div>'
+       +   '<div class="es-ti">' + esEsc(l.ti) + '</div>'
+       + '</div>';
+}
+
+/* ─── styles ─── */
+const ES_CSS = `
+/* Uses the app's own theme variables so this follows light/dark automatically. */
+#view-english { padding: 0 14px 90px; }
+.es-head { text-align:center; padding:14px 0 10px; }
+.es-head h2 { margin:0; font-size:1.3rem; color:var(--green); font-weight:800; }
+.es-head p  { margin:3px 0 0; font-size:.78rem; color:var(--text-dim); }
+.es-prog { height:6px; background:var(--bg); border-radius:3px; overflow:hidden; margin:10px 0 4px; }
+.es-prog-fill { height:100%; background:var(--green); width:0; transition:width .4s; }
+.es-prog-text { font-size:.72rem; color:var(--text-dim); text-align:center; margin-bottom:14px; }
+.es-level { font-size:.72rem; font-weight:800; letter-spacing:.8px; text-transform:uppercase;
+  color:var(--text-dim); margin:18px 0 8px; display:flex; align-items:center; gap:8px; }
+.es-level-n { background:var(--bg); color:var(--green); padding:2px 8px; border-radius:20px; letter-spacing:0; }
+.es-unit { background:var(--card); border:1px solid var(--border);
+  border-radius:16px; margin-bottom:8px; overflow:hidden; }
+.es-unit.open { border-color:var(--green); }
+.es-unit-head { width:100%; display:flex; align-items:center; gap:12px; padding:13px 14px;
+  background:none; border:0; cursor:pointer; text-align:left; color:inherit; }
+.es-emoji { font-size:1.5rem; flex-shrink:0; }
+.es-meta { flex:1; min-width:0; }
+.es-title { display:block; font-size:.95rem; font-weight:700; color:var(--text); }
+.es-goal  { display:block; font-size:.74rem; color:var(--text-dim); margin-top:2px; }
+.es-right { display:flex; align-items:center; gap:7px; flex-shrink:0; }
+.es-count { font-size:.68rem; color:var(--text-dim); white-space:nowrap; }
+.es-done  { color:var(--green); font-weight:800; }
+.es-unit-body { padding:0 14px 14px; }
+.es-words { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:8px; }
+.es-word { background:var(--bg); border:1px solid var(--border);
+  border-radius:13px; padding:11px 12px; cursor:pointer; }
+.es-word:active { border-color:var(--green); }
+.es-en  { font-size:1rem; font-weight:800; color:var(--text); }
+.es-rom { font-size:.8rem; color:var(--green); font-weight:600; margin-top:2px; }
+.es-ti  { font-size:1.05rem; color:var(--text); opacity:.75; margin-top:2px;
+  font-family:'Noto Sans Ethiopic',sans-serif; }
+.es-spk { display:flex; justify-content:space-between; margin-top:7px; font-size:.64rem;
+  color:var(--text-dim); }
+.es-spk-ti { font-family:'Noto Sans Ethiopic',sans-serif; }
+.es-dlg-title { font-size:.85rem; font-weight:700; color:var(--green); margin:16px 0 8px; }
+.es-dlg { display:flex; flex-direction:column; gap:7px; }
+.es-line { padding:10px 12px; border-radius:13px; max-width:88%; cursor:pointer;
+  border:1px solid var(--border); }
+.es-a { background:var(--bg);   align-self:flex-start; border-top-left-radius:4px; }
+.es-b { background:var(--card); align-self:flex-end;   border-top-right-radius:4px; }
+.es-line .es-en { font-size:.92rem; }
+.es-review { font-size:.7rem; color:#B45309; background:rgba(251,191,36,.14);
+  border:1px solid rgba(251,191,36,.4); border-radius:10px; padding:8px 10px; margin:12px 0 0; }
+.es-complete { width:100%; margin-top:14px; padding:12px; border-radius:13px; cursor:pointer;
+  background:var(--bg); border:1px solid var(--green);
+  color:var(--green); font-weight:700; font-size:.9rem; }
+`;
+
+/* ─── mount: builds its own view + nav button, so index.html needs one script tag ─── */
+function esMount() {
+  if (document.getElementById('view-english')) return;
+
+  const st = document.createElement('style');
+  st.textContent = ES_CSS;
+  document.head.appendChild(st);
+
+  const anchor = document.getElementById('view-learn');
+  if (!anchor || !anchor.parentNode) return;
+  const view = document.createElement('section');
+  view.id = 'view-english';
+  view.className = anchor.className.replace(/\bactive\b/, '').trim();
+  view.innerHTML =
+      '<div class="es-head"><h2>English School</h2>'
+    + '<p>Step by step, for Tigrinya speakers · ንተዛረብቲ ትግርኛ</p></div>'
+    + '<div class="es-prog"><div class="es-prog-fill" id="esProgFill"></div></div>'
+    + '<div class="es-prog-text" id="esProgText"></div>'
+    + '<div id="esBody"></div>';
+  anchor.parentNode.insertBefore(view, anchor.nextSibling);
+
+  const nav = document.querySelector('.hnav-btn[data-view="learn"]');
+  if (nav && nav.parentNode) {
+    const btn = nav.cloneNode(true);
+    btn.classList.remove('active');
+    btn.setAttribute('data-view', 'english');
+    btn.id = 'esNavBtn';
+    const ic = btn.querySelector('.hnav-icon'); if (ic) ic.textContent = '🗣';
+    /* The label is a bare text node after the icon div, not an element. */
+    [...btn.childNodes].forEach(n => { if (n.nodeType === 3 && n.textContent.trim()) n.textContent = 'English'; });
+    btn.addEventListener('click', () => { if (typeof showView === 'function') showView('english'); esRender(); });
+    nav.parentNode.insertBefore(btn, nav.nextSibling);
+  }
+
+  /* One delegated listener for the whole view. */
+  view.addEventListener('click', e => {
+    const head = e.target.closest('[data-es-unit]');
+    if (head) { const id = head.dataset.esUnit; esOpenUnit = (esOpenUnit === id) ? null : id; esRender(); return; }
+    const mark = e.target.closest('[data-es-done]');
+    if (mark) {
+      const id = mark.dataset.esDone;
+      if (esProgress[id]) delete esProgress[id]; else esProgress[id] = Date.now();
+      esSave(esProgress); esRender(); return;
+    }
+    const ti = e.target.closest('.es-spk-ti');
+    if (ti) { const c = ti.closest('[data-es-ti]'); if (c) esSpeakTi(c.dataset.esTi); return; }
+    const card = e.target.closest('[data-es-en]');
+    if (card) esSpeakEn(card.dataset.esEn);
+  });
+
+  esApplyVisibility();
+  esRender();
+}
+
+/* Adult (parent) accounts only — mirrors how the parental-controls button is gated. */
+function esApplyVisibility() {
+  const btn = document.getElementById('esNavBtn');
+  if (!btn) return;
+  const prof = (typeof syncProfile !== 'undefined') ? syncProfile : null;
+  const isAdult = !!prof && ['parent', 'admin', 'super_admin'].includes(prof.role);
+  btn.style.display = isAdult ? '' : 'none';
+  if (!isAdult && document.getElementById('view-english')?.classList.contains('active')) {
+    if (typeof showView === 'function') showView('learn');
+  }
+}
+
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', esMount);
+else esMount();
+setInterval(esApplyVisibility, 2000);   /* role arrives asynchronously after sign-in */
