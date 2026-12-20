@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <title>ፊደል — Learn · Translate · Community</title>
+  <title>ፊደል — Learn · Dictionary · Community</title>
   <link rel="icon" href="./icons/fidel-logo.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="./icons/icon-512.png">
   <link rel="manifest" href="./manifest.json">
-  <meta name="description" content="Learn Tigrinya, translate between Tigrinya and English, explore Eritrean community and news">
+  <meta name="description" content="Learn Tigrinya, build your vocabulary, explore Eritrean community and news">
   <meta name="theme-color" content="#2563EB">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -201,7 +201,6 @@
     }
     /* Night mode dim-tinted inactive labels — each tab shows faint own color */
     [data-sky="night"] .hnav-btn[data-view="learn"]      { color: rgba(59,130,246,0.52); }
-    [data-sky="night"] .hnav-btn[data-view="translate"]  { color: rgba(96,165,250,0.52); }
     [data-sky="night"] .hnav-btn[data-view="dictionary"] { color: rgba(245,158,11,0.52); }
     [data-sky="night"] .hnav-btn[data-view="puzzle"]     { color: rgba(167,139,250,0.52); }
     [data-sky="night"] .hnav-btn[data-view="community"]  { color: rgba(59,130,246,0.52); }
@@ -214,7 +213,6 @@
     }
     /* Every icon always has its own color bg */
     .hnav-btn[data-view="learn"]      .hnav-icon { background: linear-gradient(145deg,#3b82f6,#2563eb); }
-    .hnav-btn[data-view="translate"]  .hnav-icon { background: linear-gradient(145deg,#60a5fa,#3b82f6); }
     .hnav-btn[data-view="dictionary"] .hnav-icon { background: linear-gradient(145deg,#f59e0b,#d97706); }
     .hnav-btn[data-view="puzzle"]     .hnav-icon { background: linear-gradient(145deg,#a78bfa,#7c3aed); }
     .hnav-btn[data-view="community"]  .hnav-icon { background: linear-gradient(145deg,#22c55e,#16a34a); }
@@ -1118,7 +1116,23 @@
       from { transform: translateY(100%); opacity: 0; }
       to   { transform: translateY(0);    opacity: 1; }
     }
-    .profile-modal-close {
+    /* The card is anchored to the bottom of the screen (align-items: flex-end)
+     and had no height cap, so once the content was taller than the viewport it
+     grew off the TOP - carrying the close button with it. That is why the
+     profile looked cut off and had no way back. Cap the card, scroll the
+     content inside it, and keep the close button out of that scroller. */
+  .profile-modal-card {
+    max-height: calc(100vh - 10px - env(safe-area-inset-top));   /* older iOS */
+    max-height: calc(100dvh - 10px - env(safe-area-inset-top));
+    display: flex; flex-direction: column;
+  }
+  .profile-modal-scroll {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    min-height: 0;          /* without this a flex child refuses to shrink */
+  }
+  .profile-modal-close {
       position: absolute; top: 14px; right: 14px;
       width: 30px; height: 30px; border-radius: 50%;
       background: var(--bg); color: var(--text-sub);
@@ -1265,74 +1279,6 @@
     }
     .dict-empty { grid-column: 1/-1; text-align: center; padding: 48px 16px; color: var(--text-dim); font-size: 0.85rem; }
     .dict-emoji-big { font-size: 2rem; text-align: center; line-height: 1; margin-bottom: 6px; }
-
-    /* ── PARENTAL CONTROLS ── */
-    .ctrl-btn {
-      font-size: 1.05rem; background: rgba(255,255,255,.2);
-      width: 34px; height: 34px; border-radius: 50%;
-      display: flex; align-items: center; justify-content: center;
-      transition: background 0.15s;
-    }
-    .ctrl-btn:hover { background: rgba(255,255,255,.3); }
-    .ctrl-backdrop {
-      position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: 450;
-      display: flex; align-items: center; justify-content: center; padding: 16px;
-      opacity: 0; pointer-events: none; transition: opacity .2s;
-    }
-    .ctrl-backdrop.open { opacity: 1; pointer-events: auto; }
-    .ctrl-modal {
-      background: var(--card); border-radius: var(--radius); padding: 22px 20px 18px;
-      width: min(420px, 100%); box-shadow: var(--shadow-md); position: relative;
-      transform: translateY(12px); transition: transform .2s;
-      max-height: 90vh; overflow-y: auto;
-    }
-    .ctrl-backdrop.open .ctrl-modal { transform: translateY(0); }
-    .ctrl-close {
-      position: absolute; top: 14px; right: 16px;
-      font-size: 1rem; color: var(--text-dim); cursor: pointer; line-height: 1;
-    }
-    .ctrl-title { font-size: 1rem; font-weight: 800; margin-bottom: 3px; }
-    .ctrl-sub { font-size: 0.74rem; color: var(--text-sub); margin-bottom: 14px; }
-    .ctrl-id-row { display: flex; gap: 8px; margin-bottom: 4px; }
-    .ctrl-id-input {
-      flex: 1; background: var(--bg); border: 1.5px solid var(--border);
-      border-radius: var(--radius-sm); padding: 9px 12px; font-size: 16px;
-      color: var(--text); outline: none; font-family: monospace; text-transform: uppercase;
-      letter-spacing: .5px;
-    }
-    .ctrl-id-input:focus { border-color: var(--green); }
-    .ctrl-load-btn {
-      background: var(--green); color: white; border-radius: var(--radius-sm);
-      padding: 9px 16px; font-size: 0.82rem; font-weight: 700; white-space: nowrap;
-    }
-    .ctrl-load-btn:disabled { opacity: .6; }
-    .ctrl-toggles { display: flex; flex-direction: column; gap: 8px; margin: 14px 0; }
-    .ctrl-row {
-      display: flex; align-items: center; justify-content: space-between;
-      background: var(--bg); border-radius: var(--radius-sm); padding: 11px 14px;
-    }
-    .ctrl-row-label { font-size: 0.84rem; font-weight: 600; }
-    .ctrl-switch { position: relative; width: 44px; height: 24px; flex-shrink: 0; }
-    .ctrl-switch input { opacity: 0; width: 0; height: 0; }
-    .ctrl-track {
-      position: absolute; cursor: pointer; inset: 0;
-      background: var(--border); border-radius: 24px; transition: .2s;
-    }
-    .ctrl-track::before {
-      content: ''; position: absolute;
-      width: 18px; height: 18px; left: 3px; bottom: 3px;
-      background: white; border-radius: 50%; transition: .2s;
-      box-shadow: 0 1px 3px rgba(0,0,0,.2);
-    }
-    .ctrl-switch input:checked + .ctrl-track { background: var(--green); }
-    .ctrl-switch input:checked + .ctrl-track::before { transform: translateX(20px); }
-    .ctrl-save {
-      width: 100%; background: var(--green); color: white;
-      border-radius: var(--radius-sm); padding: 12px;
-      font-size: 0.9rem; font-weight: 800;
-    }
-    .ctrl-save:disabled { opacity: .5; cursor: default; }
-    .ctrl-msg { font-size: 0.74rem; text-align: center; margin-top: 9px; min-height: 16px; }
 
     /* ── WORD SEARCH PUZZLE ── */
     .puzzle-top { display: flex; align-items: center; justify-content: space-between; padding: 6px 16px 8px; }
@@ -1876,7 +1822,6 @@
     .hnav-btn.active::after { transform: translateX(-50%) scale(1); }
     /* Per-nav active colors */
     .hnav-btn[data-view="learn"].active    { color: #3B82F6; }
-    .hnav-btn[data-view="translate"].active { color: #60A5FA; }
     .hnav-btn[data-view="dictionary"].active { color: #F59E0B; }
     .hnav-btn[data-view="puzzle"].active   { color: #A78BFA; }
     .hnav-btn[data-view="community"].active { color: #3B82F6; }
@@ -1919,8 +1864,6 @@
     .ctrl-section-title::after {
       content: ''; flex: 1; height: 1px; background: rgba(255,255,255,0.10);
     }
-    .saved-kids-wrap { display: flex; flex-wrap: wrap; gap: 7px; padding: 0 18px 12px; min-height: 0; }
-    .saved-kids-wrap:empty { display: none; }
     .saved-kid-chip {
       font-size: 0.72rem; font-weight: 700; font-family: monospace;
       background: rgba(74,222,128,0.12); color: #4ade80;
@@ -2574,7 +2517,6 @@
     /* NAV — day mode better contrast */
     .hnav-btn { color: rgba(0,0,0,0.58) !important; }
     .hnav-btn[data-view="learn"]      { color: rgba(34,139,34,0.72) !important; }
-    .hnav-btn[data-view="translate"]  { color: rgba(37,99,235,0.68) !important; }
     .hnav-btn[data-view="dictionary"] { color: rgba(161,98,7,0.72) !important; }
     .hnav-btn[data-view="puzzle"]     { color: rgba(109,40,217,0.68) !important; }
     .hnav-btn[data-view="community"]  { color: rgba(22,163,74,0.72) !important; }
@@ -2582,7 +2524,6 @@
     .hnav-btn[data-view="money"]      { color: rgba(4,120,87,0.72) !important; }
     /* NAV — night mode tints (keep existing, ensure override) */
     [data-sky="night"] .hnav-btn[data-view="learn"]      { color: rgba(59,130,246,0.62) !important; }
-    [data-sky="night"] .hnav-btn[data-view="translate"]  { color: rgba(96,165,250,0.62) !important; }
     [data-sky="night"] .hnav-btn[data-view="dictionary"] { color: rgba(245,158,11,0.62) !important; }
     [data-sky="night"] .hnav-btn[data-view="puzzle"]     { color: rgba(167,139,250,0.62) !important; }
     [data-sky="night"] .hnav-btn[data-view="community"]  { color: rgba(59,130,246,0.62) !important; }
@@ -2799,14 +2740,12 @@
       font-weight: 700 !important;
     }
     .hnav-btn[data-view="learn"].active       { color: #3B82F6 !important; }
-    .hnav-btn[data-view="translate"].active   { color: #60A5FA !important; }
     .hnav-btn[data-view="dictionary"].active  { color: #F59E0B !important; }
     .hnav-btn[data-view="puzzle"].active      { color: #A78BFA !important; }
     .hnav-btn[data-view="community"].active   { color: #3B82F6 !important; }
     .hnav-btn[data-view="library"].active     { color: #F472B6 !important; }
     .hnav-btn[data-view="money"].active       { color: #34D399 !important; }
     .hnav-btn[data-view="learn"].active    .hnav-icon      { background: rgba(59,130,246,0.22) !important; box-shadow: 0 2px 8px rgba(59,130,246,0.28) !important; }
-    .hnav-btn[data-view="translate"].active .hnav-icon     { background: rgba(96,165,250,0.22) !important; box-shadow: 0 2px 8px rgba(96,165,250,0.28) !important; }
     .hnav-btn[data-view="dictionary"].active .hnav-icon    { background: rgba(245,158,11,0.22) !important; box-shadow: 0 2px 8px rgba(245,158,11,0.28) !important; }
     .hnav-btn[data-view="puzzle"].active   .hnav-icon      { background: rgba(167,139,250,0.22) !important; box-shadow: 0 2px 8px rgba(167,139,250,0.28) !important; }
     .hnav-btn[data-view="community"].active .hnav-icon-wrap { background: rgba(59,130,246,0.22) !important; box-shadow: 0 2px 8px rgba(59,130,246,0.28) !important; }
@@ -2823,7 +2762,6 @@
     [data-sky="day"] .hnav-btn .hnav-icon,
     [data-sky="day"] .hnav-btn .hnav-icon-wrap { background: rgba(0,0,0,0.07) !important; }
     [data-sky="day"] .hnav-btn[data-view="learn"].active       { color: #16a34a !important; }
-    [data-sky="day"] .hnav-btn[data-view="translate"].active   { color: #2563eb !important; }
     [data-sky="day"] .hnav-btn[data-view="dictionary"].active  { color: #d97706 !important; }
     [data-sky="day"] .hnav-btn[data-view="puzzle"].active      { color: #7c3aed !important; }
     [data-sky="day"] .hnav-btn[data-view="community"].active   { color: #16a34a !important; }
@@ -3214,7 +3152,7 @@
       <div class="hub-logo-icon"><img src="./icons/fidel-logo.svg" alt="" style="width:36px;height:36px;border-radius:9px;vertical-align:middle"></div>
       <div>
         <div class="hub-title">ፊደል</div>
-        <div class="hub-greeting" id="hubGreeting" style="font-size:0.62rem;opacity:.8;margin-top:1px">Learn · Translate · Community</div>
+        <div class="hub-greeting" id="hubGreeting" style="font-size:0.62rem;opacity:.8;margin-top:1px">Learn · Dictionary · Community</div>
       </div>
     </div>
     <button class="hub-dir-pill" id="hubDirPill">ፊደል ➔ English</button>
@@ -3286,9 +3224,7 @@
             </div>
           </div>
 
-          <!-- Parental controls (parent only) + Sign in/out -->
-          <div class="dm-section">
-            <button class="dm-action" id="ctrlBtn" style="display:none">🎛️ Parental Controls</button>
+                    <div class="dm-section">
             <button class="dm-action" id="psRetakePlacementBtn">🎓 Retake Placement Test</button>
             <button class="dm-action dm-signin" id="syncBarBtn">Sign In →</button>
             <button class="dm-action dm-signout" id="acctSignOut" style="display:none">Sign Out</button>
@@ -3911,58 +3847,7 @@
   </div>
 
   <!-- ══ VIEW — TRANSLATE ══ -->
-  <div class="view" id="view-translate">
-    <div class="s-head">
-      <h2>🔤 Translate</h2>
-      <p>Tigrinya ↔ English</p>
-    </div>
-    <div class="trans-card">
-      <div class="trans-lang-row">
-        <div class="trans-lang-sel-wrap">
-          <select class="trans-lang-sel" id="transFromSel"></select>
-        </div>
-        <button class="trans-swap-btn" id="transSwapBtn" title="Swap languages">⇄</button>
-        <div class="trans-lang-sel-wrap">
-          <select class="trans-lang-sel" id="transToSel"></select>
-        </div>
-      </div>
-      <textarea class="trans-input" id="transInput" placeholder="Type English here…" rows="4" maxlength="500"></textarea>
-      <!-- Ge'ez keyboard (shown when translating FROM Tigrinya) -->
-      <div class="trans-kbd" id="transKbd">
-        <div class="trans-kbd-hdr">
-          <span class="trans-kbd-lbl">Ge'ez keyboard</span>
-          <button class="trans-kbd-close" id="transKbdClose">✕</button>
-        </div>
-        <div class="trans-kbd-rows" id="transKbdRows"></div>
-        <div class="trans-kbd-actions">
-          <button class="trans-kbd-spc" id="transKbdSpc">Space</button>
-          <button class="trans-kbd-del" id="transKbdDel">⌫</button>
-        </div>
-      </div>
-      <div class="trans-controls">
-        <span class="trans-char" id="transChar">0 / 500</span>
-        <button class="trans-btn" id="transBtn">Translate →</button>
-      </div>
-      <div class="trans-output" id="transOutput"><span class="trans-ph">Translation will appear here</span></div>
-      <div class="trans-status" id="transStatus"></div>
-      <div class="trans-out-actions" id="transOutActions" style="display:none">
-        <button class="trans-out-btn" id="transSpeak">🔊 Listen</button>
-        <button class="trans-out-btn" id="transCopyBtn">📋 Copy</button>
-      </div>
-    </div>
-    <div class="trans-tips">
-      <button class="trans-tips-toggle" id="transTipsToggle">💡 Tips <span id="transTipsArrow">▼</span></button>
-      <div class="trans-tips-body" id="transTipsBody" style="display:none">
-        <div class="trans-tip">Keep sentences short for the best results</div>
-        <div class="trans-tip">Use ⇄ to quickly swap source and target language — the translation moves to the input</div>
-        <div class="trans-tip">Tigrinya uses the Ge'ez script (ፊደል) — a keyboard appears when Tigrinya is selected as source</div>
-        <div class="trans-tip">Tigrinya ↔ English uses a local dictionary for common words — faster &amp; more accurate than machine translation</div>
-        <div class="trans-tip">⚠️ Tigrinya verbs fuse pronouns into the verb ending — "I asked her" = ሓቲተያ (ያ = her). Machine translation often gets this wrong.</div>
-        <div class="trans-tip">For sentences with "her / him / me / them / us", prefer the Dictionary tab or Hadas AI — ask "how do you say [phrase]?"</div>
-        <div class="trans-tip">Best accuracy: single words, short noun phrases, and common greetings. Avoid multi-clause sentences for Tigrinya.</div>
-      </div>
-    </div>
-  </div>
+  <!-- Translate view removed -->
 
   <!-- ══ VIEW — DICTIONARY ══ -->
   <div class="view" id="view-dictionary">
@@ -4289,7 +4174,6 @@
   <button class="hnav-btn" data-view="puzzle"><div class="hnav-icon">🧩</div>Puzzle</button>
   <button class="hnav-btn" data-view="community"><div class="hnav-icon-wrap">🌍<span class="nav-badge show" id="communityBadge"></span></div>Community</button>
   <button class="hnav-btn" data-view="library"><div class="hnav-icon">📚</div>Library</button>
-  <button class="hnav-btn" data-view="translate"><div class="hnav-icon">🔤</div>Translate</button>
 </nav>
 
 <div class="book-reader" id="bookReader">
@@ -4355,191 +4239,22 @@
 </div>
 
 <!-- ══ PIN ENTRY OVERLAY ══ -->
-<div class="pin-overlay" id="pinOverlay">
-  <div class="pin-card">
-    <div class="pin-card-title">🔒 Parent PIN</div>
-    <div class="pin-card-sub">Enter your 4-digit PIN to access parental controls</div>
-    <div class="pin-dots">
-      <div class="pin-dot" id="pd0"></div>
-      <div class="pin-dot" id="pd1"></div>
-      <div class="pin-dot" id="pd2"></div>
-      <div class="pin-dot" id="pd3"></div>
-    </div>
-    <div class="pin-keypad">
-      <button class="pin-key" data-k="1">1</button>
-      <button class="pin-key" data-k="2">2</button>
-      <button class="pin-key" data-k="3">3</button>
-      <button class="pin-key" data-k="4">4</button>
-      <button class="pin-key" data-k="5">5</button>
-      <button class="pin-key" data-k="6">6</button>
-      <button class="pin-key" data-k="7">7</button>
-      <button class="pin-key" data-k="8">8</button>
-      <button class="pin-key" data-k="9">9</button>
-      <button class="pin-key pin-zero" data-k="0">0</button>
-      <button class="pin-key pin-del" id="pinDelBtn">⌫</button>
-    </div>
-    <div class="pin-err-msg" id="pinErrMsg"></div>
-    <div class="pin-cancel-link" id="pinCancelLink">Cancel</div>
-  </div>
-</div>
+
 
 <!-- ══ STUDENT BLOCK — TIME LIMIT ══ -->
-<div class="student-block" id="blockTimeUp">
-  <div class="student-block-card">
-    <div class="student-block-icon">⏰</div>
-    <div class="student-block-title">Time's Up!</div>
-    <div class="student-block-msg">You've reached your daily learning limit.<br>Come back tomorrow to keep going!</div>
-    <div class="student-block-sub">Your progress has been saved</div>
-  </div>
-</div>
+
 
 <!-- ══ STUDENT BLOCK — SCHEDULE ══ -->
-<div class="student-block" id="blockSchedule">
-  <div class="student-block-card">
-    <div class="student-block-icon">📅</div>
-    <div class="student-block-title">Learning Time</div>
-    <div class="student-block-msg" id="blockScheduleMsg">Learning is available during scheduled hours.<br>Check back during your learning time!</div>
-    <div class="student-block-sub" id="blockScheduleSub"></div>
-  </div>
-</div>
 
-<div class="ctrl-backdrop" id="ctrlBackdrop">
-  <div class="ctrl-modal">
-    <button class="ctrl-close" id="ctrlClose">✕</button>
-    <div class="ctrl-title">🎛️ Parental Controls</div>
-    <div class="ctrl-sub" id="ctrlSub">Select a student or add up to 4 profiles</div>
 
-    <!-- Student profile cards -->
-    <div class="ctrl-profiles-grid" id="ctrlProfilesGrid"></div>
 
-    <!-- Add student form (hidden by default) -->
-    <div class="ctrl-add-form" id="ctrlAddForm" style="display:none">
-      <div class="ctrl-add-form-ttl">Add Student</div>
-      <div class="ctrl-field-row">
-        <input class="ctrl-id-input" id="ctrlIdInput" placeholder="ERI-000000" maxlength="10">
-        <input class="ctrl-name-input" id="ctrlNameInput" placeholder="Student name (optional)">
-        <select class="ctrl-grade-sel" id="ctrlGradeSel">
-          <option value="">Grade / Class (optional)</option>
-          <option>Pre-K</option><option>Grade 1</option><option>Grade 2</option>
-          <option>Grade 3</option><option>Grade 4</option><option>Grade 5</option>
-          <option>Grade 6</option><option>Grade 7</option><option>Grade 8</option>
-          <option>Grade 9</option><option>Grade 10</option><option>Grade 11</option>
-          <option>Grade 12</option>
-        </select>
-      </div>
-      <div class="ctrl-add-actions">
-        <button class="ctrl-load-btn" id="ctrlLoadBtn">Load &amp; Save</button>
-        <button class="ctrl-cancel-btn" id="ctrlAddCancel">Cancel</button>
-      </div>
-    </div>
-    <div class="ctrl-msg" id="ctrlMsg"></div>
-
-    <!-- Settings (shown after loading student) -->
-    <div id="ctrlToggles" class="ctrl-toggles" style="display:none">
-
-      <!-- App Access -->
-      <div class="ctrl-section-title">App Access</div>
-      <div class="ctrl-row">
-        <span class="ctrl-row-label">🔤 Translate</span>
-        <label class="ctrl-switch"><input type="checkbox" id="ctrlTranslate" checked><span class="ctrl-track"></span></label>
-      </div>
-      <div class="ctrl-row">
-        <span class="ctrl-row-label">📖 Dictionary</span>
-        <label class="ctrl-switch"><input type="checkbox" id="ctrlDictionary" checked><span class="ctrl-track"></span></label>
-      </div>
-      <div class="ctrl-row">
-        <span class="ctrl-row-label">🌍 Community</span>
-        <label class="ctrl-switch"><input type="checkbox" id="ctrlCommunity" checked><span class="ctrl-track"></span></label>
-      </div>
-      <div class="ctrl-row">
-        <span class="ctrl-row-label">🧩 Games &amp; Puzzles</span>
-        <label class="ctrl-switch"><input type="checkbox" id="ctrlPuzzle" checked><span class="ctrl-track"></span></label>
-      </div>
-      <div class="ctrl-row">
-        <span class="ctrl-row-label">📚 Library</span>
-        <label class="ctrl-switch"><input type="checkbox" id="ctrlLibrary" checked><span class="ctrl-track"></span></label>
-      </div>
-
-      <!-- Daily Time Limit -->
-      <div class="ctrl-section-title">Daily Time Limit</div>
-      <div class="time-opts">
-        <button class="time-opt-btn active" data-mins="0">No limit</button>
-        <button class="time-opt-btn" data-mins="30">30 min</button>
-        <button class="time-opt-btn" data-mins="60">1 hour</button>
-        <button class="time-opt-btn" data-mins="120">2 hours</button>
-      </div>
-
-      <!-- Learning Schedule -->
-      <div class="ctrl-section-title">Learning Schedule</div>
-      <div class="sched-wrap">
-        <div class="sched-enable-row">
-          <span class="sched-enable-label">Scheduled hours only</span>
-          <label class="ctrl-switch"><input type="checkbox" id="schedEnabled"><span class="ctrl-track"></span></label>
-        </div>
-        <div class="sched-days" id="schedDays">
-          <button class="sched-day-btn on" data-d="0">Su</button>
-          <button class="sched-day-btn on" data-d="1">Mo</button>
-          <button class="sched-day-btn on" data-d="2">Tu</button>
-          <button class="sched-day-btn on" data-d="3">We</button>
-          <button class="sched-day-btn on" data-d="4">Th</button>
-          <button class="sched-day-btn on" data-d="5">Fr</button>
-          <button class="sched-day-btn on" data-d="6">Sa</button>
-        </div>
-        <div class="sched-time-row">
-          <span class="sched-time-label">From</span>
-          <input type="time" class="sched-time-input" id="schedStart" value="07:00">
-        </div>
-        <div class="sched-time-row">
-          <span class="sched-time-label">To</span>
-          <input type="time" class="sched-time-input" id="schedEnd" value="21:00">
-        </div>
-      </div>
-
-      <!-- Weekly Activity Report -->
-      <div class="ctrl-section-title">Weekly Activity</div>
-      <div class="weekly-chart-wrap">
-        <div class="weekly-chart" id="weeklyChart"></div>
-      </div>
-
-      <!-- Student Progress -->
-      <div class="child-progress show" id="childProgress">
-        <div class="ctrl-section-title" style="display:flex;align-items:center;justify-content:space-between">
-          Student Stats
-          <button id="ctrlRefreshBtn" style="font-size:.68rem;font-weight:700;color:var(--green);background:none;border:none;cursor:pointer;padding:0">↺ Refresh</button>
-        </div>
-        <div class="child-level-row">
-          <span class="child-level-name" id="childLevelName">Lv.1 Learner</span>
-          <span class="child-last-active" id="childLastActive"></span>
-        </div>
-        <div class="child-stat-row">
-          <div class="child-stat"><div class="child-stat-val" id="childXp">0</div><div class="child-stat-lbl">XP</div></div>
-          <div class="child-stat"><div class="child-stat-val" id="childStreak">0</div><div class="child-stat-lbl">Streak</div></div>
-          <div class="child-stat"><div class="child-stat-val" id="childLessons">0</div><div class="child-stat-lbl">Lessons</div></div>
-        </div>
-        <!-- Badges earned -->
-        <div id="childBadges" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;min-height:24px"></div>
-        <!-- Completed lessons -->
-        <div id="childLessonsList" style="margin-top:10px"></div>
-      </div>
-
-      <!-- PIN Lock -->
-      <div class="ctrl-section-title">PIN Lock</div>
-      <div class="pin-set-row">
-        <input type="password" class="pin-set-input" id="pinSetInput" placeholder="••••" maxlength="4" inputmode="numeric">
-        <button class="pin-set-btn" id="pinSetBtn">Set PIN</button>
-      </div>
-      <div class="pin-status" id="pinStatus"></div>
-
-      <button class="ctrl-save" id="ctrlSaveBtn">Save Changes</button>
-    </div>
-  </div>
-</div>
 
 <!-- ══ PROFILE MODAL ══ -->
 <div class="profile-modal hidden" id="profileModal">
   <div class="profile-modal-backdrop" id="profileModalBackdrop"></div>
   <div class="profile-modal-card">
     <button class="profile-modal-close" id="profileModalClose">✕</button>
+    <div class="profile-modal-scroll">
     <div class="profile-modal-header">
       <div class="prof-pic-wrap">
         <div class="prof-ring-wrap">
@@ -4609,6 +4324,7 @@
       <span style="font-size:0.76rem;font-weight:700;color:rgba(255,255,255,0.50)">⏰ Daily reminder time</span>
       <input type="time" id="notifTimeInput" value="19:00" style="background:transparent;border:none;color:var(--green);font-size:16px;font-weight:800;cursor:pointer;outline:none;font-family:inherit">
     </div>
+  </div>
   </div>
 </div>
 
@@ -4758,12 +4474,9 @@
 'use strict';
 
 /* Shared auth/db state — must be global so functions outside DOMContentLoaded
-   (initCtrlModal, subscribeStudentControls, etc.) can read them */
+   can read them */
 let syncUser = null, syncProfile = null, _syncDb = null;
 
-/* ── Parental controls state (student-side) ── */
-let _studentControls = null;
-let _scheduleCheckInterval = null;
 
 /* ── Study time tracking (uses existing fidel-time-YYYY-MM-DD storage) ── */
 function getStudyMinsToday() {
@@ -4772,115 +4485,13 @@ function getStudyMinsToday() {
 }
 
 /* ── PIN helpers ── */
-function getPIN()        { return localStorage.getItem('fidel-parent-pin') || ''; }
-function setPIN(p)       { localStorage.setItem('fidel-parent-pin', p); }
-function hasPIN()        { return getPIN().length === 4; }
 
-/* ── Saved students helpers ── */
-function getSavedKids() {
-  try {
-    const raw = JSON.parse(localStorage.getItem('fidel-saved-kids') || '[]');
-    return raw.map(k => typeof k === 'string' ? {id:k,name:'',grade:''} : {id:k.id||'',name:k.name||'',grade:k.grade||''});
-  } catch(e) { return []; }
-}
-function saveKid(kid) {
-  const kids = getSavedKids().filter(k => k.id !== kid.id);
-  kids.unshift(kid);
-  localStorage.setItem('fidel-saved-kids', JSON.stringify(kids.slice(0, 4)));
-}
-function renderKidProfiles(grid, idInput, loadBtn, toggles) {
-  if (!grid) return;
-  const kids = getSavedKids();
-  const GR = ['linear-gradient(135deg,#3B82F6,#5EEAD4)','linear-gradient(135deg,#60A5FA,#A78BFA)','linear-gradient(135deg,#F472B6,#f97316)','linear-gradient(135deg,#F59E0B,#34D399)'];
-  let html = kids.map((k, i) => {
-    const init = k.name ? k.name[0].toUpperCase() : (k.id[4] || '?');
-    return `<div class="kid-card" data-idx="${i}">
-      <button class="kid-del" data-del="${i}" title="Remove">✕</button>
-      <div class="kid-avatar" style="background:${GR[i%4]}">${init}</div>
-      <div class="kid-name">${k.name || 'Student'}</div>
-      <div class="kid-grade">${k.grade || '—'}</div>
-      <div class="kid-id-lbl">${k.id}</div>
-    </div>`;
-  }).join('');
-  if (kids.length < 4) html += `<div class="kid-add-card" id="kidAddCard"><div class="kid-add-icon">＋</div><div>Add Student</div></div>`;
-  grid.innerHTML = html;
-  grid.querySelectorAll('.kid-card').forEach(card => {
-    card.addEventListener('click', e => {
-      if (e.target.closest('.kid-del')) return;
-      const k = getSavedKids()[+card.dataset.idx];
-      if (!k) return;
-      grid.querySelectorAll('.kid-card').forEach(c => c.classList.remove('active'));
-      card.classList.add('active');
-      idInput.value = k.id;
-      setTimeout(() => loadBtn.click(), 80);
-    });
-  });
-  grid.querySelectorAll('.kid-del').forEach(btn => {
-    btn.addEventListener('click', e => {
-      e.stopPropagation();
-      const ks = getSavedKids(); ks.splice(+btn.dataset.del, 1);
-      localStorage.setItem('fidel-saved-kids', JSON.stringify(ks));
-      renderKidProfiles(grid, idInput, loadBtn, toggles);
-      if (toggles) toggles.style.display = 'none';
-    });
-  });
-  const addCard = document.getElementById('kidAddCard');
-  if (addCard) addCard.addEventListener('click', () => {
-    document.getElementById('ctrlAddForm').style.display = '';
-    grid.style.display = 'none';
-  });
-}
 
 /* ── Schedule check ── */
-function isWithinSchedule(controls) {
-  if (!controls || !controls.scheduleEnabled) return true;
-  const now  = new Date();
-  const day  = now.getDay();
-  const days = controls.scheduleDays || [0,1,2,3,4,5,6];
-  if (!days.includes(day)) return false;
-  const hm = h => { const [hh,mm] = h.split(':').map(Number); return hh * 60 + mm; };
-  const cur  = now.getHours() * 60 + now.getMinutes();
-  const start = hm(controls.scheduleStart || '07:00');
-  const end   = hm(controls.scheduleEnd   || '21:00');
-  return cur >= start && cur <= end;
-}
 
-function fmtScheduleWindow(controls) {
-  const days = controls.scheduleDays || [0,1,2,3,4,5,6];
-  const names = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
-  const dayStr = days.length === 7 ? 'Every day' : days.map(d => names[d]).join(', ');
-  return dayStr + ' · ' + (controls.scheduleStart || '07:00') + ' – ' + (controls.scheduleEnd || '21:00');
-}
 
 /* ── Student block overlay ── */
-function checkStudentBlocks() {
-  if (!_studentControls) return;
-  const c = _studentControls;
-
-  // Time limit check
-  const limitMins = c.dailyMinutes || 0;
-  if (limitMins > 0) {
-    const usedMins = getStudyMinsToday();
-    if (usedMins >= limitMins) {
-      document.getElementById('blockTimeUp').classList.add('show');
-      return;
-    }
-    document.getElementById('blockTimeUp').classList.remove('show');
-  } else {
-    document.getElementById('blockTimeUp').classList.remove('show');
-  }
-
-  // Schedule check
-  if (!isWithinSchedule(c)) {
-    const msgEl = document.getElementById('blockScheduleMsg');
-    const subEl = document.getElementById('blockScheduleSub');
-    if (msgEl) msgEl.textContent = 'Learning is only available during scheduled hours.';
-    if (subEl) subEl.textContent = fmtScheduleWindow(c);
-    document.getElementById('blockSchedule').classList.add('show');
-    return;
-  }
-  document.getElementById('blockSchedule').classList.remove('show');
-}
+/* Parental controls removed: nothing blocks a learner mid-session. */
 
 /* ── Weekly chart renderer (parent view) ── */
 function renderWeeklyChart(activeDaysMap) {
@@ -4957,53 +4568,6 @@ function renderChildProgress(p) {
 }
 
 /* ── PIN overlay logic ── */
-(function initPinOverlay() {
-  let _pinBuffer = '';
-  let _pinCallback = null;
-
-  window.openPinEntry = function(onSuccess) {
-    _pinBuffer = '';
-    _pinCallback = onSuccess;
-    _renderPinDots();
-    document.getElementById('pinErrMsg').textContent = '';
-    document.getElementById('pinOverlay').classList.add('open');
-  };
-
-  function _renderPinDots() {
-    for (let i = 0; i < 4; i++) {
-      const dot = document.getElementById('pd' + i);
-      if (dot) dot.classList.toggle('filled', i < _pinBuffer.length);
-    }
-  }
-
-  function _onKey(k) {
-    if (_pinBuffer.length < 4) {
-      _pinBuffer += k;
-      _renderPinDots();
-      if (_pinBuffer.length === 4) {
-        const stored = getPIN();
-        if (_pinBuffer === stored) {
-          document.getElementById('pinOverlay').classList.remove('open');
-          if (_pinCallback) _pinCallback();
-        } else {
-          document.getElementById('pinErrMsg').textContent = 'Incorrect PIN. Try again.';
-          setTimeout(() => { _pinBuffer = ''; _renderPinDots(); document.getElementById('pinErrMsg').textContent = ''; }, 900);
-        }
-      }
-    }
-  }
-
-  document.querySelectorAll('.pin-key[data-k]').forEach(btn => {
-    btn.addEventListener('click', () => _onKey(btn.dataset.k));
-  });
-  document.getElementById('pinDelBtn').addEventListener('click', () => {
-    _pinBuffer = _pinBuffer.slice(0, -1); _renderPinDots();
-    document.getElementById('pinErrMsg').textContent = '';
-  });
-  document.getElementById('pinCancelLink').addEventListener('click', () => {
-    document.getElementById('pinOverlay').classList.remove('open');
-  });
-})();
 
 /* ═══════════════════════════════
    DATA — ALPHABET
@@ -9121,56 +8685,62 @@ const TRANS_LANGS = [
   { code:'zu',    name:'isiZulu Zulu' },
 ];
 
+/* The Translate view was removed. Its script is interleaved with unrelated
+   code across several thousand lines, so rather than carve that out and risk
+   the rest, these lookups now return an inert element when the view is absent.
+   Nothing runs against the page; nothing throws at load. */
+function _tEl(id) { return document.getElementById(id) || document.createElement('div'); }
+
 (function _initTransSelects() {
   const opts = TRANS_LANGS.map(l => `<option value="${l.code}">${l.name}</option>`).join('');
-  document.getElementById('transFromSel').innerHTML = opts;
-  document.getElementById('transToSel').innerHTML   = opts;
-  document.getElementById('transFromSel').value = 'en';
-  document.getElementById('transToSel').value   = 'ti';
+  _tEl('transFromSel').innerHTML = opts;
+  _tEl('transToSel').innerHTML   = opts;
+  _tEl('transFromSel').value = 'en';
+  _tEl('transToSel').value   = 'ti';
 })();
 
-function _transFromLang() { return document.getElementById('transFromSel').value; }
-function _transToLang()   { return document.getElementById('transToSel').value; }
+function _transFromLang() { return _tEl('transFromSel').value; }
+function _transToLang()   { return _tEl('transToSel').value; }
 
 const _ETHIOPIC = new Set(['ti', 'am']);
 const _RTL      = new Set(['ar', 'fa', 'he', 'ur', 'ps', 'sd', 'yi', 'ku']);
 
 function _applyTransLangs() {
-  const inp  = document.getElementById('transInput');
+  const inp  = _tEl('transInput');
   const from = _transFromLang();
   inp.value = '';
   inp.placeholder      = _ETHIOPIC.has(from) ? 'ኣብዚ ጸሓፍ…' : 'Type here…';
   inp.style.fontFamily = _ETHIOPIC.has(from) ? '"Noto Serif Ethiopic", serif' : '';
   inp.style.direction  = _RTL.has(from) ? 'rtl' : '';
-  document.getElementById('transChar').textContent = '0 / 500';
-  document.getElementById('transOutput').innerHTML = '<span class="trans-ph">Translation will appear here</span>';
-  const _actEl = document.getElementById('transOutActions');
+  _tEl('transChar').textContent = '0 / 500';
+  _tEl('transOutput').innerHTML = '<span class="trans-ph">Translation will appear here</span>';
+  const _actEl = _tEl('transOutActions');
   if (_actEl) _actEl.style.display = 'none';
-  document.getElementById('transStatus').textContent = '';
+  _tEl('transStatus').textContent = '';
   document.dispatchEvent(new CustomEvent('transDirChanged', { detail: { from } }));
 }
 
-document.getElementById('transFromSel').addEventListener('change', _applyTransLangs);
-document.getElementById('transToSel').addEventListener('change',   _applyTransLangs);
+_tEl('transFromSel').addEventListener('change', _applyTransLangs);
+_tEl('transToSel').addEventListener('change',   _applyTransLangs);
 
-document.getElementById('transSwapBtn').addEventListener('click', () => {
-  const f = document.getElementById('transFromSel');
-  const t = document.getElementById('transToSel');
-  const outEl = document.getElementById('transOutput');
+_tEl('transSwapBtn').addEventListener('click', () => {
+  const f = _tEl('transFromSel');
+  const t = _tEl('transToSel');
+  const outEl = _tEl('transOutput');
   const carried = outEl.querySelector('.trans-ph') ? '' : outEl.textContent.trim();
   [f.value, t.value] = [t.value, f.value];
   _applyTransLangs();
   if (carried) {
-    const inp = document.getElementById('transInput');
+    const inp = _tEl('transInput');
     inp.value = carried;
-    document.getElementById('transChar').textContent = carried.length + ' / 500';
+    _tEl('transChar').textContent = carried.length + ' / 500';
     setTimeout(_doTranslate, 80);
   }
 });
 
 let _transDebounce;
-document.getElementById('transInput').addEventListener('input', e => {
-  document.getElementById('transChar').textContent = e.target.value.length + ' / 500';
+_tEl('transInput').addEventListener('input', e => {
+  _tEl('transChar').textContent = e.target.value.length + ' / 500';
   clearTimeout(_transDebounce);
   if (e.target.value.trim().length > 1) {
     _transDebounce = setTimeout(_doTranslate, 800);
@@ -9480,7 +9050,7 @@ function _transShowLocal(results, outEl, statEl, copyBtn) {
   const firstResult = showTig ? results[0].tig : results[0].eng;
   statEl.style.color = 'var(--green)';
   statEl.textContent = results[0].exact ? '✓ Found in dictionary' : '✓ Best match from dictionary';
-  const actEl = document.getElementById('transOutActions');
+  const actEl = _tEl('transOutActions');
   if (actEl) actEl.style.display = '';
   copyBtn.onclick = () => navigator.clipboard?.writeText(firstResult)
     .then(() => hubToast('Copied!')).catch(() => {});
@@ -9489,12 +9059,12 @@ function _transShowLocal(results, outEl, statEl, copyBtn) {
 }
 
 async function _doTranslate() {
-  const text    = document.getElementById('transInput').value.trim();
-  const outEl   = document.getElementById('transOutput');
-  const statEl  = document.getElementById('transStatus');
-  const btn     = document.getElementById('transBtn');
-  const copyBtn = document.getElementById('transCopyBtn');
-  const actEl   = document.getElementById('transOutActions');
+  const text    = _tEl('transInput').value.trim();
+  const outEl   = _tEl('transOutput');
+  const statEl  = _tEl('transStatus');
+  const btn     = _tEl('transBtn');
+  const copyBtn = _tEl('transCopyBtn');
+  const actEl   = _tEl('transOutActions');
   if (!text) {
     outEl.innerHTML = '<span class="trans-ph">Please enter some text first.</span>';
     if (actEl) actEl.style.display = 'none';
@@ -9582,10 +9152,10 @@ async function _doTranslate() {
     btn.disabled = false; btn.textContent = 'Translate →';
   }
 }
-document.getElementById('transBtn').addEventListener('click', _doTranslate);
+_tEl('transBtn').addEventListener('click', _doTranslate);
 
 /* Speak output */
-document.getElementById('transSpeak').addEventListener('click', () => {
+_tEl('transSpeak').addEventListener('click', () => {
   const txt = (window._lastTranslation || '').trim();
   if (!txt) return;
   const lang = window._lastTransLang || _transToLang();
@@ -9596,9 +9166,9 @@ document.getElementById('transSpeak').addEventListener('click', () => {
 });
 
 /* Tips toggle */
-document.getElementById('transTipsToggle').addEventListener('click', () => {
-  const body  = document.getElementById('transTipsBody');
-  const arrow = document.getElementById('transTipsArrow');
+_tEl('transTipsToggle').addEventListener('click', () => {
+  const body  = _tEl('transTipsBody');
+  const arrow = _tEl('transTipsArrow');
   const open  = body.style.display !== 'none';
   body.style.display = open ? 'none' : '';
   arrow.textContent  = open ? '▼' : '▲';
@@ -10045,220 +9615,9 @@ function renderDict() {
   setTimeout(() => { if (typeof updateDictCatBadges === 'function') updateDictCatBadges(); }, 200);
 })();
 
-/* ═══════════════════════════════
-   PARENTAL CONTROLS
-═══════════════════════════════ */
-function applyStudentControls(controls) {
-  _studentControls = controls || null;
-  const c = Object.assign(
-    { translate: true, dictionary: true, community: true, puzzle: true, library: true },
-    controls || {}
-  );
-  ['translate', 'dictionary', 'community', 'puzzle', 'library'].forEach(view => {
-    const btn = document.querySelector('.hnav-btn[data-view="' + view + '"]');
-    if (btn) btn.style.display = c[view] ? '' : 'none';
-  });
-  const activeBtn = document.querySelector('.hnav-btn.active');
-  if (activeBtn && activeBtn.style.display === 'none') showView('learn');
 
-  // Start schedule re-check interval
-  clearInterval(_scheduleCheckInterval);
-  if (controls) {
-    checkStudentBlocks();
-    _scheduleCheckInterval = setInterval(checkStudentBlocks, 60000);
-  }
-}
 
-function subscribeStudentControls(studentId) {
-  if (!_syncDb || !studentId) return;
-  _syncDb.collection('controls').doc(studentId).onSnapshot(
-    snap => applyStudentControls(snap.exists ? snap.data() : {}),
-    () => {}
-  );
-}
 
-(function initCtrlModal() {
-  const backdrop = document.getElementById('ctrlBackdrop');
-  const loadBtn  = document.getElementById('ctrlLoadBtn');
-  const saveBtn  = document.getElementById('ctrlSaveBtn');
-  const idInput  = document.getElementById('ctrlIdInput');
-  const toggles  = document.getElementById('ctrlToggles');
-  const msgEl    = document.getElementById('ctrlMsg');
-
-  // ── Open with PIN if set ──
-  document.getElementById('ctrlBtn').addEventListener('click', () => {
-    if (hasPIN()) {
-      openPinEntry(() => { _openCtrlModal(); });
-    } else {
-      _openCtrlModal();
-    }
-  });
-
-  const grid = document.getElementById('ctrlProfilesGrid');
-  const addForm = document.getElementById('ctrlAddForm');
-  const cancelBtn = document.getElementById('ctrlAddCancel');
-  if (cancelBtn) cancelBtn.addEventListener('click', () => {
-    addForm.style.display = 'none'; grid.style.display = '';
-    renderKidProfiles(grid, idInput, loadBtn, toggles);
-  });
-
-  function _openCtrlModal() {
-    grid.style.display = '';
-    addForm.style.display = 'none';
-    renderKidProfiles(grid, idInput, loadBtn, toggles);
-    backdrop.classList.add('open');
-    const kids = getSavedKids();
-    if (kids.length > 0) {
-      idInput.value = kids[0].id;
-      setTimeout(() => {
-        loadBtn.click();
-        const first = grid.querySelector('.kid-card');
-        if (first) first.classList.add('active');
-      }, 120);
-    }
-  }
-
-  document.getElementById('ctrlClose').addEventListener('click', () => {
-    backdrop.classList.remove('open');
-  });
-  backdrop.addEventListener('click', e => { if (e.target === backdrop) backdrop.classList.remove('open'); });
-
-  // ── Time limit option buttons ──
-  document.querySelectorAll('.time-opt-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      document.querySelectorAll('.time-opt-btn').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-    });
-  });
-
-  // ── Schedule day toggles ──
-  document.querySelectorAll('.sched-day-btn').forEach(btn => {
-    btn.addEventListener('click', () => btn.classList.toggle('on'));
-  });
-
-  // ── PIN set ──
-  document.getElementById('pinSetBtn').addEventListener('click', () => {
-    const val = document.getElementById('pinSetInput').value.trim();
-    const statusEl = document.getElementById('pinStatus');
-    if (val.length !== 4 || !/^\d{4}$/.test(val)) {
-      statusEl.style.color = 'var(--red)'; statusEl.textContent = 'PIN must be exactly 4 digits'; return;
-    }
-    setPIN(val);
-    document.getElementById('pinSetInput').value = '';
-    statusEl.style.color = '#4ade80'; statusEl.textContent = '✓ PIN saved — required next time you open controls';
-  });
-
-  idInput.addEventListener('keydown', e => { if (e.key === 'Enter') loadBtn.click(); });
-
-  loadBtn.addEventListener('click', async () => {
-    const sid = idInput.value.trim().toUpperCase();
-    if (!/^ERI-(\d{6}|[A-Z2-9]{8})$/i.test(sid)) {
-      msgEl.style.color = 'var(--red)'; msgEl.textContent = 'Enter a valid student ID, starting ERI-'; return;
-    }
-    if (!_syncDb) { msgEl.style.color = 'var(--red)'; msgEl.textContent = 'Still connecting — try again in a moment'; return; }
-    loadBtn.disabled = true; loadBtn.textContent = '…'; msgEl.textContent = '';
-    try {
-      const [ctrlSnap, progSnap] = await Promise.all([
-        _syncDb.collection('controls').doc(sid).get(),
-        _syncDb.collection('progress').doc(sid).get(),
-      ]);
-      const c = ctrlSnap.exists ? ctrlSnap.data() : {};
-
-      // App access toggles
-      document.getElementById('ctrlTranslate').checked  = c.translate  !== false;
-      document.getElementById('ctrlDictionary').checked = c.dictionary !== false;
-      document.getElementById('ctrlCommunity').checked  = c.community  !== false;
-      document.getElementById('ctrlPuzzle').checked     = c.puzzle     !== false;
-      document.getElementById('ctrlLibrary').checked    = c.library    !== false;
-
-      // Time limit
-      const mins = c.dailyMinutes || 0;
-      document.querySelectorAll('.time-opt-btn').forEach(b => {
-        b.classList.toggle('active', parseInt(b.dataset.mins, 10) === mins);
-      });
-
-      // Schedule
-      document.getElementById('schedEnabled').checked = !!c.scheduleEnabled;
-      const days = c.scheduleDays || [0,1,2,3,4,5,6];
-      document.querySelectorAll('.sched-day-btn').forEach(b => {
-        b.classList.toggle('on', days.includes(parseInt(b.dataset.d, 10)));
-      });
-      document.getElementById('schedStart').value = c.scheduleStart || '07:00';
-      document.getElementById('schedEnd').value   = c.scheduleEnd   || '21:00';
-
-      // Student progress
-      window._lastLoadedChildId = sid;
-      if (progSnap.exists) {
-        const p = progSnap.data();
-        renderChildProgress(p);
-      } else {
-        renderChildProgress(null);
-      }
-
-      // PIN status
-      const pinSt = document.getElementById('pinStatus');
-      if (pinSt) pinSt.textContent = hasPIN() ? '🔒 PIN is set — controls are protected' : 'No PIN set (anyone can open controls)';
-      if (pinSt) pinSt.style.color = hasPIN() ? '#4ade80' : 'rgba(255,255,255,0.38)';
-
-      toggles.style.display = '';
-      const kName  = (document.getElementById('ctrlNameInput')?.value || '').trim();
-      const kGrade = document.getElementById('ctrlGradeSel')?.value || '';
-      saveKid({id: sid, name: kName, grade: kGrade});
-      addForm.style.display = 'none'; grid.style.display = '';
-      renderKidProfiles(grid, idInput, loadBtn, toggles);
-      /* mark the active card */
-      grid.querySelectorAll('.kid-card').forEach(c => c.classList.toggle('active', c.querySelector('.kid-id-lbl')?.textContent === sid));
-      msgEl.style.color = 'var(--green)'; msgEl.textContent = '✓ Student loaded — adjust settings below';
-    } catch(e) {
-      msgEl.style.color = 'var(--red)'; msgEl.textContent = 'Could not load — check the ID and try again';
-    } finally { loadBtn.disabled = false; loadBtn.textContent = 'Load & Save'; }
-  });
-
-  // Refresh student stats
-  document.getElementById('ctrlRefreshBtn')?.addEventListener('click', async () => {
-    const sid = window._lastLoadedChildId;
-    if (!sid || !_syncDb) return;
-    const btn = document.getElementById('ctrlRefreshBtn');
-    btn.textContent = '↻ Loading…';
-    try {
-      const progSnap = await _syncDb.collection('progress').doc(sid).get();
-      renderChildProgress(progSnap.exists ? progSnap.data() : null);
-    } catch(e) {}
-    btn.textContent = '↺ Refresh';
-  });
-
-  saveBtn.addEventListener('click', async () => {
-    const sid = idInput.value.trim().toUpperCase();
-    if (!/^ERI-(\d{6}|[A-Z2-9]{8})$/i.test(sid) || !_syncDb) return;
-    saveBtn.disabled = true; saveBtn.textContent = 'Saving…'; msgEl.textContent = '';
-    try {
-      const activeTimeBtn = document.querySelector('.time-opt-btn.active');
-      const dailyMinutes = activeTimeBtn ? parseInt(activeTimeBtn.dataset.mins, 10) : 0;
-      const scheduleDays = [];
-      document.querySelectorAll('.sched-day-btn.on').forEach(b => scheduleDays.push(parseInt(b.dataset.d, 10)));
-
-      await _syncDb.collection('controls').doc(sid).set({
-        /* Claims these controls for the adult who set them. The security rules
-           lock later edits to this uid, so a pupil signed in as themselves
-           cannot switch their own limits off. */
-        parentUid:      syncUser ? syncUser.uid : null,
-        translate:      document.getElementById('ctrlTranslate').checked,
-        dictionary:     document.getElementById('ctrlDictionary').checked,
-        community:      document.getElementById('ctrlCommunity').checked,
-        puzzle:         document.getElementById('ctrlPuzzle').checked,
-        library:        document.getElementById('ctrlLibrary').checked,
-        dailyMinutes,
-        scheduleEnabled: document.getElementById('schedEnabled').checked,
-        scheduleDays,
-        scheduleStart:  document.getElementById('schedStart').value,
-        scheduleEnd:    document.getElementById('schedEnd').value,
-      });
-      msgEl.style.color = 'var(--green)'; msgEl.textContent = '✓ Saved! Changes apply to the student instantly';
-    } catch(e) {
-      msgEl.style.color = 'var(--red)'; msgEl.textContent = 'Save failed — please try again';
-    } finally { saveBtn.disabled = false; saveBtn.textContent = 'Save Changes'; }
-  });
-})();
 
 /* ═══════════════════════════════
    GAMES HUB
@@ -10859,8 +10218,6 @@ function updateSyncBar() {
   const dot    = document.getElementById('syncDot');
   if (!msg) return;
   const isParent = syncProfile && syncProfile.role === 'parent';
-  const ctrlBtn = document.getElementById('ctrlBtn');
-  if (ctrlBtn) ctrlBtn.style.display = isParent ? '' : 'none';
   const evAdminBar = document.getElementById('evAdminBar');
   if (evAdminBar) {
     const isAdmin = syncProfile && (syncProfile.role === 'super_admin' || syncProfile.role === 'admin');
@@ -11327,8 +10684,7 @@ if (typeof firebase !== 'undefined' && typeof FIREBASE_CONFIG !== 'undefined') {
       if (typeof loadDictFavsFromFirestore === 'function') loadDictFavsFromFirestore();
       if (syncProfile && syncProfile.role === 'student') {
         syncProgress();
-        subscribeStudentControls(syncProfile.studentId);
-      }
+          }
     });
 
     // Check for admin announcements (shown once per announcement)
@@ -11638,7 +10994,7 @@ if (typeof firebase !== 'undefined' && typeof FIREBASE_CONFIG !== 'undefined') {
 
 /* 1. TRANSLATE GLOW INPUT */
 (function() {
-  const inp = document.getElementById('transInput');
+  const inp = _tEl('transInput');
   if (!inp) return;
   inp.addEventListener('input', () => inp.classList.toggle('glow', inp.value.length > 0));
   inp.addEventListener('blur', () => inp.classList.remove('glow'));
@@ -12954,18 +12310,68 @@ if (typeof firebase !== 'undefined' && typeof FIREBASE_CONFIG !== 'undefined') {
   const PLACEMENT_KEY = 'fidel-placement-done';
   if (localStorage.getItem(PLACEMENT_KEY)) return;
 
-  const QUESTIONS = [
-    { q: 'ሰላም', opts: ['Hello', 'Goodbye', 'Thank you', 'Sorry'], correct: 0 },
-    { q: 'ሓወቦ', opts: ['Father', 'Mother', 'Uncle', 'Sister'], correct: 2 },
-    { q: 'ጸሓይ', opts: ['Moon', 'Sun', 'Star', 'Rain'], correct: 1 },
-    { q: 'ድሙ', opts: ['Dog', 'Bird', 'Cat', 'Fish'], correct: 2 },
-    { q: 'ምግቢ', opts: ['Water', 'Food', 'House', 'Road'], correct: 1 },
-    { q: 'ክልተ', opts: ['One', 'Three', 'Two', 'Four'], correct: 2 },
-    { q: 'ሃገር', opts: ['City', 'Country', 'Village', 'River'], correct: 1 },
-    { q: 'ምስጋና', opts: ['Please', 'Thank you', 'Sorry', 'Welcome'], correct: 1 },
-    { q: 'ሰብ', opts: ['Animal', 'Plant', 'Person', 'Thing'], correct: 2 },
-    { q: 'ቤት', opts: ['School', 'Shop', 'House', 'Field'], correct: 2 },
+  /* Questions are generated from the app's own verified vocabulary rather than
+     a hand-typed list, so nothing here can drift from what the app teaches,
+     and the test differs each time instead of always asking the same ten.
+     Bands run easy -> hard so the score actually places a learner. */
+  const P_BANDS = [
+    ['greetings', 'numbers', 'colors', 'family'],
+    ['food', 'animals', 'body', 'places', 'days'],
+    ['verbs', 'phrases', 'emotions', 'jobs', 'months', 'transport'],
   ];
+  const P_PER_BAND = 5;
+
+  function pShuffle(a) {
+    a = [...a];
+    for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+    return a;
+  }
+
+  /* Two entries can share a meaning (ቤት "House / Home" and ገዛ "Home / House"),
+     which would make a question unanswerable. Compare on the words of the
+     English, so overlapping senses are never offered together. */
+  /* Entries carry every sense ("Hello / Peace"). A child reading four of those
+     side by side is doing comprehension, not recall, so show the first sense
+     only - and compare on what is shown, not on the full entry. */
+  function pLabel(eng) { return String(eng).split(' / ')[0].trim(); }
+  function pSenses(eng) {
+    return new Set(String(eng).toLowerCase().split(/[^a-z']+/).filter(w => w.length > 2));
+  }
+  function pClashes(a, b) {
+    const A = pSenses(pLabel(a)), B = pSenses(pLabel(b));
+    for (const w of A) if (B.has(w)) return true;
+    return pLabel(a).toLowerCase() === pLabel(b).toLowerCase();
+  }
+
+  function pBuild() {
+    const out = [];
+    for (const band of P_BANDS) {
+      const pool = [];
+      for (const cat of band) {
+        const words = (typeof VOCAB !== 'undefined' && VOCAB[cat]) || [];
+        for (const w of words) if (w && w.tig && w.eng) pool.push({ ...w, cat });
+      }
+      for (const w of pShuffle(pool)) {
+        if (out.length >= (P_BANDS.indexOf(band) + 1) * P_PER_BAND) break;
+        if (out.some(o => o.word.tig === w.tig || pClashes(o.word.eng, w.eng))) continue;
+        const sameCat = pool.filter(c => c.cat === w.cat && c.tig !== w.tig && !pClashes(c.eng, w.eng));
+        const others  = pool.filter(c => c.tig !== w.tig && !pClashes(c.eng, w.eng));
+        const picked = [];
+        for (const d of [...pShuffle(sameCat), ...pShuffle(others)]) {
+          if (picked.length >= 3) break;
+          if (picked.some(x => pClashes(x.eng, d.eng)) || d.tig === w.tig) continue;
+          picked.push(d);
+        }
+        if (picked.length < 3) continue;
+        const opts = pShuffle([w, ...picked]);
+        out.push({ q: w.tig, opts: opts.map(o => pLabel(o.eng)), correct: opts.indexOf(w), word: w });
+      }
+    }
+    return out.map(({ q, opts, correct }) => ({ q, opts, correct }));
+  }
+
+  const QUESTIONS = pBuild();
+  if (!QUESTIONS.length) return;
 
   let pIdx = 0, pScore = 0;
 
@@ -13660,12 +13066,12 @@ setInterval(updateFcDueBadge, 60000);
    TRANSLATOR GE'EZ KEYBOARD
 ═══════════════════════════════ */
 (function initTranslatorKbd() {
-  const kbd = document.getElementById('transKbd');
-  const input = document.getElementById('transInput');
-  const closeBtn = document.getElementById('transKbdClose');
-  const rowsEl = document.getElementById('transKbdRows');
-  const spcBtn = document.getElementById('transKbdSpc');
-  const delBtn = document.getElementById('transKbdDel');
+  const kbd = _tEl('transKbd');
+  const input = _tEl('transInput');
+  const closeBtn = _tEl('transKbdClose');
+  const rowsEl = _tEl('transKbdRows');
+  const spcBtn = _tEl('transKbdSpc');
+  const delBtn = _tEl('transKbdDel');
   if (!kbd || !input) return;
 
   // The common Ge'ez characters — first form of each consonant row
