@@ -76,8 +76,9 @@ const ES_NEW_WORDS = {
    "en": "Roof",
    "rom": "Nahsi",
    "ti": "ናሕሲ",
-   "new": true,
-   "ask": true
+   "new": false,
+   "ask": true,
+   "src": "chris"
   },
   {
    "en": "Wall",
@@ -139,10 +140,11 @@ const ES_NEW_WORDS = {
   },
   {
    "en": "Cupboard / Shelf",
-   "rom": "Kebhi",
-   "ti": "ከብሒ",
-   "new": true,
-   "ask": true
+   "rom": "Kebhi / Armadyo",
+   "ti": "ከብሒ / ኣርማድዮ",
+   "new": false,
+   "ask": true,
+   "src": "chris"
   },
   {
    "en": "Mirror",
@@ -371,10 +373,11 @@ const ES_NEW_WORDS = {
   },
   {
    "en": "Trousers",
-   "rom": "Sire",
+   "rom": "Sre",
    "ti": "ስረ",
-   "new": true,
-   "ask": true
+   "new": false,
+   "ask": true,
+   "src": "chris"
   },
   {
    "en": "Dress",
@@ -427,8 +430,16 @@ const ES_NEW_WORDS = {
    "en": "Shawl (traditional)",
    "rom": "Netsela",
    "ti": "ነጸላ",
-   "new": true,
-   "ask": true
+   "new": false,
+   "ask": true,
+   "src": "chris"
+  },
+  {
+   "en": "Shawl (general)",
+   "rom": "Shal",
+   "ti": "ሻል",
+   "new": false,
+   "src": "chris"
   }
  ],
  "things": [
