@@ -2,7 +2,7 @@
    FIDEL — Service Worker
 ============================================ */
 
-const CACHE_NAME  = 'fidel-v144';
+const CACHE_NAME  = 'fidel-v145';
 const OFFLINE_URL = './index.html';
 
 const PRECACHE = [
@@ -32,6 +32,7 @@ const PRECACHE = [
   'https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js',
   'https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js',
   'https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js',
+  'https://www.gstatic.com/firebasejs/10.7.1/firebase-functions-compat.js',
 ];
 
 self.addEventListener('install', e => {

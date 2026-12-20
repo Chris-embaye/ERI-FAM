@@ -10799,6 +10799,7 @@ window.addEventListener('appinstalled', () => {});
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js" defer></script>
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js" defer></script>
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js" defer></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-functions-compat.js" defer></script>
 <script>
 /* ═══════════════════════════════
    FIREBASE AUTH + SYNC
@@ -11169,6 +11170,29 @@ if (typeof firebase !== 'undefined' && typeof FIREBASE_CONFIG !== 'undefined') {
         if (/^ERI-(\d{6}|[A-Z2-9]{8})$/i.test(identifier)) {
           if (!_syncDb) { errEl.textContent = 'App still loading — please wait a moment and try again.'; btn.disabled = false; btn.textContent = 'Sign In →'; return; }
           const sid = identifier.toUpperCase();
+
+          /* Preferred path: the server resolves the ID and checks the password,
+             so no e-mail address is ever sent to the browser. Falls back to the
+             old public lookup while the function is not deployed yet, so this
+             change is safe to ship before the backend exists. */
+          if (firebase.functions) {
+            try {
+              const call = firebase.functions().httpsCallable('signInWithStudentId');
+              const out  = await call({ studentId: sid, password: pass });
+              await firebase.auth().signInWithCustomToken(out.data.token);
+              return;                                   /* signed in */
+            } catch (fnErr) {
+              const code = fnErr && fnErr.code || '';
+              /* Only fall through when the function simply is not there.
+                 A genuine wrong password must surface, not retry publicly. */
+              if (!/not-found|unimplemented|internal/.test(code)) {
+                errEl.textContent = fnErr.message || 'Could not sign in.';
+                btn.disabled = false; btn.textContent = 'Sign In →';
+                return;
+              }
+            }
+          }
+
           let doc;
           try {
             doc = await _syncDb.collection('studentLookup').doc(sid).get();
