@@ -58,9 +58,11 @@ const ES_NEW_WORDS = {
   },
   {
    "en": "Bedroom",
-   "rom": "Medeqesi kifli",
-   "ti": "መደቀሲ ክፍሊ",
-   "new": true
+   "rom": "Medekisi",
+   "ti": "መደቀሲ",
+   "new": false,
+   "src": "chris",
+   "check": true
   },
   {
    "en": "Bathroom / Toilet",
@@ -74,13 +76,15 @@ const ES_NEW_WORDS = {
    "en": "Roof",
    "rom": "Nahsi",
    "ti": "ናሕሲ",
-   "new": true
+   "new": true,
+   "ask": true
   },
   {
    "en": "Wall",
-   "rom": "Mendeq",
+   "rom": "Mendek",
    "ti": "መንደቕ",
-   "new": true
+   "new": false,
+   "src": "chris"
   },
   {
    "en": "Floor",
@@ -94,13 +98,18 @@ const ES_NEW_WORDS = {
    "en": "Stairs",
    "rom": "Dereja",
    "ti": "ደረጃ",
-   "new": true
+   "new": false,
+   "src": "chris",
+   "check": true
   },
   {
    "en": "Gate / Compound",
-   "rom": "Hagher",
-   "ti": "ሓጹር",
-   "new": true
+   "rom": "Gate / Keyla",
+   "ti": "ኬላ",
+   "new": false,
+   "src": "chris",
+   "english": true,
+   "check": true
   }
  ],
  "furniture": [
@@ -132,7 +141,8 @@ const ES_NEW_WORDS = {
    "en": "Cupboard / Shelf",
    "rom": "Kebhi",
    "ti": "ከብሒ",
-   "new": true
+   "new": true,
+   "ask": true
   },
   {
    "en": "Mirror",
@@ -152,27 +162,33 @@ const ES_NEW_WORDS = {
   },
   {
    "en": "Blanket",
-   "rom": "Koberta",
+   "rom": "Koborta",
    "ti": "ኮቦርታ",
-   "new": true
+   "new": false,
+   "src": "chris"
   },
   {
    "en": "Pillow",
-   "rom": "Meter'as",
-   "ti": "መተርኣስ",
-   "new": true
+   "rom": "Meteras",
+   "ti": "መተራስ",
+   "new": false,
+   "src": "chris",
+   "check": true
   },
   {
    "en": "Carpet / Mat",
-   "rom": "Mintsaf",
+   "rom": "Mentsaf",
    "ti": "ምንጻፍ",
-   "new": true
+   "new": false,
+   "src": "chris"
   },
   {
    "en": "Broom",
-   "rom": "Metregi",
-   "ti": "መጥረጊ",
-   "new": true
+   "rom": "Mekoster",
+   "ti": "መኮስተር",
+   "new": false,
+   "src": "chris",
+   "check": true
   },
   {
    "en": "Key",
@@ -316,7 +332,8 @@ const ES_NEW_WORDS = {
    "en": "Oil",
    "rom": "Zeyti",
    "ti": "ዘይቲ",
-   "new": true
+   "new": false,
+   "src": "chris"
   },
   {
    "en": "Egg",
@@ -356,13 +373,16 @@ const ES_NEW_WORDS = {
    "en": "Trousers",
    "rom": "Sire",
    "ti": "ስረ",
-   "new": true
+   "new": true,
+   "ask": true
   },
   {
    "en": "Dress",
    "rom": "Qemish",
    "ti": "ቀሚሽ",
-   "new": true
+   "new": false,
+   "src": "chris",
+   "check": true
   },
   {
    "en": "Shoes",
@@ -376,7 +396,8 @@ const ES_NEW_WORDS = {
    "en": "Socks",
    "rom": "Kalsi",
    "ti": "ካልሲ",
-   "new": true
+   "new": false,
+   "src": "chris"
   },
   {
    "en": "Hat / Cap",
@@ -388,21 +409,26 @@ const ES_NEW_WORDS = {
   },
   {
    "en": "Jacket / Coat",
-   "rom": "Jaket",
+   "rom": "Jacket",
    "ti": "ጃኬት",
-   "new": true
+   "new": false,
+   "src": "chris",
+   "english": true
   },
   {
    "en": "Belt",
-   "rom": "Qinat",
-   "ti": "ቅናት",
-   "new": true
+   "rom": "Qulfi",
+   "ti": "ቁልፊ",
+   "new": false,
+   "src": "chris",
+   "check": true
   },
   {
    "en": "Shawl (traditional)",
    "rom": "Netsela",
    "ti": "ነጸላ",
-   "new": true
+   "new": true,
+   "ask": true
   }
  ],
  "things": [
@@ -1312,12 +1338,20 @@ function esUnitCard(u) {
     h += '<div class="es-unit-body">';
     if (u.source !== 'dlg') {
       h += '<div class="es-words">' + words.map(esWordCard).join('') + '</div>';
+      /* Two different states: `new` = nobody has checked the word at all;
+         `check` = Chris gave the word but I wrote the Fidel spelling from his
+         romanization, so the spelling (not the word) still needs his eye. */
       const unchecked = words.filter(x => x.new).length;
+      const spelling  = words.filter(x => x.check).length;
       if (unchecked) {
         h += '<p class="es-review">⚠ ' + unchecked + ' word'
-           + (unchecked === 1 ? ' in' : 's in') + ' this lesson '
-           + (unchecked === 1 ? 'is' : 'are') + ' not yet checked by a native '
-           + 'speaker. The rest match the Tigrinya-English book.</p>';
+           + (unchecked === 1 ? ' is' : 's are') + ' still waiting on a native '
+           + 'speaker. The rest are from the verified word list.</p>';
+      }
+      if (spelling) {
+        h += '<p class="es-spell">✎ ' + spelling + ' word'
+           + (spelling === 1 ? "'s" : "s'") + ' Fidel spelling was written from '
+           + 'a romanization and should be double-checked.</p>';
       }
     }
     if (dlg) {
@@ -1401,6 +1435,8 @@ const ES_CSS = `
 .es-a { background:var(--bg);   align-self:flex-start; border-top-left-radius:4px; }
 .es-b { background:var(--card); align-self:flex-end;   border-top-right-radius:4px; }
 .es-line .es-en { font-size:.92rem; }
+.es-spell { font-size:.7rem; color:var(--green); background:var(--bg);
+  border:1px solid var(--border); border-radius:10px; padding:8px 10px; margin:8px 0 0; }
 .es-review { font-size:.7rem; color:#B45309; background:rgba(251,191,36,.14);
   border:1px solid rgba(251,191,36,.4); border-radius:10px; padding:8px 10px; margin:12px 0 0; }
 .es-complete { width:100%; margin-top:14px; padding:12px; border-radius:13px; cursor:pointer;
