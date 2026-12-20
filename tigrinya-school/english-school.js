@@ -20,31 +20,41 @@ const ES_NEW_WORDS = {
    "en": "House / Home",
    "rom": "Geza",
    "ti": "ገዛ",
-   "new": true
+   "new": false,
+   "geez": "ሃውስ",
+   "src": "book"
   },
   {
    "en": "Room",
    "rom": "Kifli",
    "ti": "ክፍሊ",
-   "new": true
+   "new": false,
+   "geez": "ሩም",
+   "src": "book"
   },
   {
    "en": "Door",
    "rom": "Ma'tso",
    "ti": "ማዕጾ",
-   "new": true
+   "new": false,
+   "geez": "ዶር",
+   "src": "book"
   },
   {
    "en": "Window",
    "rom": "Meskot",
    "ti": "መስኮት",
-   "new": true
+   "new": false,
+   "geez": "ዊንዶ",
+   "src": "book"
   },
   {
    "en": "Kitchen",
    "rom": "Kishne",
    "ti": "ክሽነ",
-   "new": true
+   "new": false,
+   "geez": "ኪችን",
+   "src": "book"
   },
   {
    "en": "Bedroom",
@@ -54,9 +64,11 @@ const ES_NEW_WORDS = {
   },
   {
    "en": "Bathroom / Toilet",
-   "rom": "Shiqaq",
-   "ti": "ሽቓቕ",
-   "new": true
+   "rom": "Banyo",
+   "ti": "ባኞ",
+   "new": false,
+   "geez": "ባዝሩም",
+   "src": "book"
   },
   {
    "en": "Roof",
@@ -72,9 +84,11 @@ const ES_NEW_WORDS = {
   },
   {
    "en": "Floor",
-   "rom": "Bayta",
-   "ti": "ባይታ",
-   "new": true
+   "rom": "Welel",
+   "ti": "ወለል",
+   "new": false,
+   "geez": "ፍሎር",
+   "src": "book"
   },
   {
    "en": "Stairs",
@@ -94,19 +108,25 @@ const ES_NEW_WORDS = {
    "en": "Bed",
    "rom": "Arat",
    "ti": "ዓራት",
-   "new": true
+   "new": false,
+   "geez": "ቤድ",
+   "src": "book"
   },
   {
    "en": "Chair",
    "rom": "Wenber",
    "ti": "ወንበር",
-   "new": true
+   "new": false,
+   "geez": "ቸር",
+   "src": "book"
   },
   {
    "en": "Table",
    "rom": "Tawla",
    "ti": "ጣውላ",
-   "new": true
+   "new": false,
+   "geez": "ቴይብል",
+   "src": "book"
   },
   {
    "en": "Cupboard / Shelf",
@@ -116,15 +136,19 @@ const ES_NEW_WORDS = {
   },
   {
    "en": "Mirror",
-   "rom": "Mer'aya",
-   "ti": "መረኣያ",
-   "new": true
+   "rom": "Mestyat",
+   "ti": "መስትያት",
+   "new": false,
+   "geez": "ሚረር",
+   "src": "book"
   },
   {
    "en": "Lamp / Light",
    "rom": "Mebrahti",
    "ti": "መብራህቲ",
-   "new": true
+   "new": false,
+   "geez": "ላምፕ",
+   "src": "book"
   },
   {
    "en": "Blanket",
@@ -154,13 +178,17 @@ const ES_NEW_WORDS = {
    "en": "Key",
    "rom": "Meftih",
    "ti": "መፍትሕ",
-   "new": true
+   "new": false,
+   "geez": "ኪ",
+   "src": "book"
   },
   {
    "en": "Clock / Watch",
    "rom": "Se'at",
    "ti": "ሰዓት",
-   "new": true
+   "new": false,
+   "geez": "ክሎክ",
+   "src": "book"
   }
  ],
  "kitchen": [
@@ -168,91 +196,121 @@ const ES_NEW_WORDS = {
    "en": "Water",
    "rom": "May",
    "ti": "ማይ",
-   "new": true
+   "new": false,
+   "geez": "ዎተር",
+   "src": "book"
   },
   {
    "en": "Fire",
    "rom": "Hawi",
    "ti": "ሓዊ",
-   "new": true
+   "new": false,
+   "geez": "ፋየር",
+   "src": "book"
   },
   {
    "en": "Pot",
    "rom": "Disti",
    "ti": "ድስቲ",
-   "new": true
+   "new": false,
+   "geez": "ፖት",
+   "src": "book"
   },
   {
    "en": "Plate",
-   "rom": "Shehani",
-   "ti": "ሸሓኒ",
-   "new": true
+   "rom": "Sehan",
+   "ti": "ሰሓን",
+   "new": false,
+   "geez": "ፕለይት",
+   "src": "book"
   },
   {
    "en": "Cup",
-   "rom": "Kubaya",
-   "ti": "ኩባያ",
-   "new": true
+   "rom": "Tswaa",
+   "ti": "ጽዋዕ",
+   "new": false,
+   "geez": "ካፕ",
+   "src": "book"
   },
   {
    "en": "Glass",
    "rom": "Birchqo",
    "ti": "ብርጭቆ",
-   "new": true
+   "new": false,
+   "geez": "ግላስ",
+   "src": "book"
   },
   {
    "en": "Spoon",
    "rom": "Manka",
    "ti": "ማንካ",
-   "new": true
+   "new": false,
+   "geez": "ስፑን",
+   "src": "book"
   },
   {
    "en": "Knife",
    "rom": "Kara",
    "ti": "ካራ",
-   "new": true
+   "new": false,
+   "geez": "ናይፍ",
+   "src": "book"
   },
   {
    "en": "Fork",
    "rom": "Farketa",
    "ti": "ፋርኬታ",
-   "new": true
+   "new": false,
+   "geez": "ፎርክ",
+   "src": "book"
   },
   {
    "en": "Salt",
    "rom": "Chew",
    "ti": "ጨው",
-   "new": true
+   "new": false,
+   "geez": "ሶልት",
+   "src": "book"
   },
   {
    "en": "Bread",
    "rom": "Bani",
    "ti": "ባኒ",
-   "new": true
+   "new": false,
+   "geez": "ብረድ",
+   "src": "book"
   },
   {
    "en": "Milk",
    "rom": "Tseba",
    "ti": "ጸባ",
-   "new": true
+   "new": false,
+   "geez": "ሚልክ",
+   "src": "book"
   },
   {
    "en": "Coffee",
    "rom": "Bun",
    "ti": "ቡን",
-   "new": true
+   "new": false,
+   "geez": "ኮፊ",
+   "src": "book"
   },
   {
    "en": "Tea",
    "rom": "Shahi",
    "ti": "ሻሂ",
-   "new": true
+   "new": false,
+   "geez": "ቲ",
+   "src": "book"
   },
   {
    "en": "Sugar",
-   "rom": "Shukor",
-   "ti": "ሹኮር",
-   "new": true
+   "rom": "Shkor",
+   "ti": "ሽኮር",
+   "new": false,
+   "geez": "ሹገር",
+   "src": "book"
   },
   {
    "en": "Oil",
@@ -264,13 +322,17 @@ const ES_NEW_WORDS = {
    "en": "Egg",
    "rom": "Inquaqho",
    "ti": "እንቋቕሖ",
-   "new": true
+   "new": false,
+   "geez": "ኤግ",
+   "src": "book"
   },
   {
    "en": "Meat",
    "rom": "Siga",
    "ti": "ስጋ",
-   "new": true
+   "new": false,
+   "geez": "ሚት",
+   "src": "book"
   }
  ],
  "clothes": [
@@ -278,13 +340,17 @@ const ES_NEW_WORDS = {
    "en": "Clothes",
    "rom": "Kidan",
    "ti": "ክዳን",
-   "new": true
+   "new": false,
+   "geez": "ክሎዝስ",
+   "src": "book"
   },
   {
    "en": "Shirt",
-   "rom": "Kamcha",
-   "ti": "ካምቻ",
-   "new": true
+   "rom": "Maaber",
+   "ti": "ማዕበር",
+   "new": false,
+   "geez": "ሸርት",
+   "src": "book"
   },
   {
    "en": "Trousers",
@@ -302,7 +368,9 @@ const ES_NEW_WORDS = {
    "en": "Shoes",
    "rom": "Sa'ni",
    "ti": "ሳእኒ",
-   "new": true
+   "new": false,
+   "geez": "ሹዝ",
+   "src": "book"
   },
   {
    "en": "Socks",
@@ -314,7 +382,9 @@ const ES_NEW_WORDS = {
    "en": "Hat / Cap",
    "rom": "Qob'e",
    "ti": "ቆብዕ",
-   "new": true
+   "new": false,
+   "geez": "ሃት",
+   "src": "book"
   },
   {
    "en": "Jacket / Coat",
@@ -340,61 +410,81 @@ const ES_NEW_WORDS = {
    "en": "Phone",
    "rom": "Telefon",
    "ti": "ተሌፎን",
-   "new": true
+   "new": false,
+   "geez": "ፎን",
+   "src": "book"
   },
   {
    "en": "Money",
-   "rom": "Genzeb",
-   "ti": "ገንዘብ",
-   "new": true
+   "rom": "Genzeb / Seldi",
+   "ti": "ገንዘብ / ሰልዲ",
+   "new": false,
+   "geez": "መኒ",
+   "src": "book"
   },
   {
    "en": "Bag",
-   "rom": "Borsa",
-   "ti": "ቦርሳ",
-   "new": true
+   "rom": "Santa",
+   "ti": "ሳንጣ",
+   "new": false,
+   "geez": "ባግ",
+   "src": "book"
   },
   {
    "en": "Book",
    "rom": "Metshaf",
    "ti": "መጽሓፍ",
-   "new": true
+   "new": false,
+   "geez": "ቡክ",
+   "src": "book"
   },
   {
    "en": "Pen",
    "rom": "Bir'i",
    "ti": "ብርዒ",
-   "new": true
+   "new": false,
+   "geez": "ፐን",
+   "src": "book"
   },
   {
    "en": "Paper",
    "rom": "Wereqet",
    "ti": "ወረቐት",
-   "new": true
+   "new": false,
+   "geez": "ፔፐር",
+   "src": "book"
   },
   {
    "en": "Soap",
    "rom": "Samuna",
    "ti": "ሳሙና",
-   "new": true
+   "new": false,
+   "geez": "ሶውፕ",
+   "src": "book"
   },
   {
    "en": "Towel",
    "rom": "Fota",
    "ti": "ፎጣ",
-   "new": true
+   "new": false,
+   "geez": "ታወል",
+   "src": "book"
   },
   {
    "en": "Medicine",
    "rom": "Medhanit",
    "ti": "መድሃኒት",
-   "new": true
+   "new": false,
+   "geez": "ሜዲሲን",
+   "src": "book"
   },
   {
    "en": "Table salt / Market",
    "rom": "Guhaye",
    "ti": "ዕዳጋ",
-   "new": true
+   "new": false,
+   "geez": "ማርኬት",
+   "src": "book"
   }
  ],
  "doing": [
@@ -530,79 +620,105 @@ const ES_NEW_WORDS = {
    "en": "Today",
    "rom": "Lomi",
    "ti": "ሎሚ",
-   "new": true
+   "new": false,
+   "geez": "ቱዴይ",
+   "src": "book"
   },
   {
    "en": "Tomorrow",
    "rom": "Tsibah",
    "ti": "ጽባሕ",
-   "new": true
+   "new": false,
+   "geez": "ቱሞሮው",
+   "src": "book"
   },
   {
    "en": "Yesterday",
    "rom": "Timali",
    "ti": "ትማሊ",
-   "new": true
+   "new": false,
+   "geez": "የስተርዴይ",
+   "src": "book"
   },
   {
    "en": "Now",
    "rom": "Hiji",
    "ti": "ሕጂ",
-   "new": true
+   "new": false,
+   "geez": "ናው",
+   "src": "book"
   },
   {
    "en": "Morning",
-   "rom": "Nigho",
-   "ti": "ንግሆ",
-   "new": true
+   "rom": "Nguho",
+   "ti": "ንጉሆ",
+   "new": false,
+   "geez": "ሞርኒንግ",
+   "src": "book"
   },
   {
    "en": "Afternoon",
    "rom": "Dihri qetri",
    "ti": "ድሕሪ ቀትሪ",
-   "new": true
+   "new": false,
+   "geez": "ኣፍተርኑን",
+   "src": "book"
   },
   {
    "en": "Evening",
    "rom": "Mishet",
    "ti": "ምሸት",
-   "new": true
+   "new": false,
+   "geez": "ኢቭኒንግ",
+   "src": "book"
   },
   {
    "en": "Night",
    "rom": "Leyti",
    "ti": "ለይቲ",
-   "new": true
+   "new": false,
+   "geez": "ናይት",
+   "src": "book"
   },
   {
    "en": "Sun",
    "rom": "Tsehay",
    "ti": "ጸሓይ",
-   "new": true
+   "new": false,
+   "geez": "ሰን",
+   "src": "book"
   },
   {
    "en": "Rain",
    "rom": "Zinab",
    "ti": "ዝናብ",
-   "new": true
+   "new": false,
+   "geez": "ረይን",
+   "src": "book"
   },
   {
    "en": "Wind",
    "rom": "Nifas",
    "ti": "ንፋስ",
-   "new": true
+   "new": false,
+   "geez": "ዊንድ",
+   "src": "book"
   },
   {
    "en": "Cold",
-   "rom": "Quri",
-   "ti": "ቁሪ",
-   "new": true
+   "rom": "Qezihu",
+   "ti": "ቀዚሑ",
+   "new": false,
+   "geez": "ኮልድ",
+   "src": "book"
   },
   {
    "en": "Hot",
-   "rom": "Wa'i",
-   "ti": "ዋዒ",
-   "new": true
+   "rom": "Muqet",
+   "ti": "ሙቐት",
+   "new": false,
+   "geez": "ሆት",
+   "src": "book"
   }
  ]
 };
@@ -1154,9 +1270,12 @@ function esUnitCard(u) {
     h += '<div class="es-unit-body">';
     if (u.source !== 'dlg') {
       h += '<div class="es-words">' + words.map(esWordCard).join('') + '</div>';
-      if (words.some(x => x.new)) {
-        h += '<p class="es-review">⚠ The Tigrinya in this lesson was drafted for '
-           + 'this feature and still needs a native speaker to check it.</p>';
+      const unchecked = words.filter(x => x.new).length;
+      if (unchecked) {
+        h += '<p class="es-review">⚠ ' + unchecked + ' word'
+           + (unchecked === 1 ? ' in' : 's in') + ' this lesson '
+           + (unchecked === 1 ? 'is' : 'are') + ' not yet checked by a native '
+           + 'speaker. The rest match the Tigrinya-English book.</p>';
       }
     }
     if (dlg) {
@@ -1175,6 +1294,9 @@ function esUnitCard(u) {
 function esWordCard(x) {
   return '<div class="es-word" data-es-en="' + esEsc(x.en) + '" data-es-ti="' + esEsc(x.ti) + '">'
        +   '<div class="es-en">' + esEsc(x.en) + '</div>'
+       /* How the English word sounds, written in Fidel — from the book's
+          verified data, so a reader who knows Ge'ez can pronounce it. */
+       + (x.geez ? '<div class="es-geez">' + esEsc(x.geez) + '</div>' : '')
        +   '<div class="es-rom">' + esEsc(x.rom || '') + '</div>'
        +   '<div class="es-ti">' + esEsc(x.ti) + '</div>'
        +   '<div class="es-spk"><span class="es-spk-en">🔊 English</span>'
@@ -1222,6 +1344,8 @@ const ES_CSS = `
   border-radius:13px; padding:11px 12px; cursor:pointer; }
 .es-word:active { border-color:var(--green); }
 .es-en  { font-size:1rem; font-weight:800; color:var(--text); }
+.es-geez { font-size:.9rem; color:var(--text); opacity:.55; margin-top:1px;
+  font-family:'Noto Sans Ethiopic',sans-serif; }
 .es-rom { font-size:.8rem; color:var(--green); font-weight:600; margin-top:2px; }
 .es-ti  { font-size:1.05rem; color:var(--text); opacity:.75; margin-top:2px;
   font-family:'Noto Sans Ethiopic',sans-serif; }
