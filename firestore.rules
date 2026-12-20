@@ -144,6 +144,21 @@ service cloud.firestore {
       allow read, write: if isOwner() || isOwnDoc(userId);
     }
 
+    // ── hub content added on main (restored after scoping) ──────────
+    // Public read; writes are owner-only — these are admin-published content,
+    // and under the old `isOwner() || isAuth()` any signed-in account could
+    // rewrite site settings, sponsors and notifications.
+    match /hub_settings/{docId}  { allow read: if true; allow write: if isOwner(); }
+    match /hub_sponsors/{docId}  { allow read: if true; allow write: if isOwner(); }
+    match /notifications/{docId} { allow read: if true; allow write: if isOwner(); }
+
+    // Anonymous device presence pings: unauthenticated writes are intentional
+    // here, so only a size bound is added. Reads stay owner-only.
+    match /app_sessions/{docId} {
+      allow write: if notTooLarge();
+      allow read:  if isOwner();
+    }
+
     // ── settings / config / versions ────────────────────────────────
     match /settings/{docId}      { allow read: if isAuth(); allow write: if isOwner(); }
     match /seo_meta/{docId}      { allow read: if isAuth(); allow write: if isOwner(); }
