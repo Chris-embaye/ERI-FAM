@@ -1371,6 +1371,7 @@ function esUnitCard(u) {
          + '<p class="es-review">⚠ This conversation was drafted for this feature '
          + 'and still needs a native speaker to check it.</p>';
     }
+    h += esGameHtml(u);
     h += '<button class="es-complete" data-es-done="' + u.id + '">'
        + (done ? 'Mark as not done' : '✓ I have learned this') + '</button></div>';
   }
@@ -1398,6 +1399,176 @@ function esDlgLine(l) {
        +   '<div class="es-rom">' + esEsc(l.rom) + '</div>'
        +   '<div class="es-ti">' + esEsc(l.ti) + '</div>'
        + '</div>';
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   PRACTICE — multiple choice, matching pairs, and listening.
+   Every question is built from the words of the lesson you are in, so
+   nothing unverified sneaks in and nothing is tested before it is taught.
+   ═══════════════════════════════════════════════════════════════ */
+
+/* Short buzz on a correct/incorrect tap. navigator.vibrate is absent on iOS
+   Safari and inside some embedded browsers, so this is best-effort only. */
+function esBuzz(ms) {
+  try { if (navigator.vibrate) navigator.vibrate(ms); } catch {}
+}
+
+const ES_SCORE_KEY = 'fidel-english-scores';
+function esScores()      { try { return JSON.parse(localStorage.getItem(ES_SCORE_KEY) || '{}'); } catch { return {}; } }
+function esSaveScore(id, pct) {
+  const s = esScores();
+  if (!s[id] || pct > s[id]) { s[id] = pct; try { localStorage.setItem(ES_SCORE_KEY, JSON.stringify(s)); } catch {} }
+}
+
+let esGame = null;   // { unitId, mode, qs, i, right, picked, pairs, sel, done }
+
+function esShuffle(a) {
+  a = [...a];
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+
+/* Distractors come from the same lesson first — telling ማይ from ሓዊ is the
+   lesson; telling it from a word three units away is not. */
+function esOptions(correct, pool, key) {
+  const others = esShuffle(pool.filter(w => w[key] !== correct[key])).slice(0, 3);
+  return esShuffle([correct, ...others]);
+}
+
+function esBuildQuiz(words, mode) {
+  const usable = words.filter(w => w.en && w.ti);
+  return esShuffle(usable).slice(0, Math.min(10, usable.length)).map(w => ({
+    word: w,
+    mode,
+    options: esOptions(w, usable, mode === 'enToTi' ? 'ti' : 'en'),
+  }));
+}
+
+function esStartGame(unitId, mode) {
+  const unit = ES_UNITS.find(u => u.id === unitId);
+  const words = esWords(unit).filter(w => w.en && w.ti);
+  if (words.length < 4) return;                     /* too few for 4 options */
+  esGame = { unitId, mode, right: 0, i: 0, picked: null, done: false };
+  if (mode === 'match') {
+    const picked = esShuffle(words).slice(0, Math.min(5, words.length));
+    esGame.pairs = picked;
+    esGame.left  = esShuffle(picked.map(w => ({ k: w.ti, label: w.en, side: 'en' })));
+    esGame.right = esShuffle(picked.map(w => ({ k: w.ti, label: w.ti, side: 'ti' })));
+    esGame.sel = null; esGame.matched = new Set(); esGame.wrong = null;
+  } else {
+    esGame.qs = esBuildQuiz(words, mode);
+  }
+  esRender();
+}
+
+function esAnswer(choiceTi) {
+  if (!esGame || esGame.picked !== null) return;
+  const q = esGame.qs[esGame.i];
+  const correct = choiceTi === q.word.ti;
+  esGame.picked = choiceTi;
+  if (correct) { esGame.right++; esBuzz(18); } else esBuzz([12, 60, 12]);
+  if (q.mode === 'tiToEn' || q.mode === 'listen') esSpeakEn(q.word.en);
+  esRender();
+  setTimeout(() => {
+    if (!esGame) return;
+    esGame.picked = null;
+    esGame.i++;
+    if (esGame.i >= esGame.qs.length) {
+      esGame.done = true;
+      esSaveScore(esGame.unitId + ':' + esGame.mode, Math.round(esGame.right / esGame.qs.length * 100));
+    }
+    esRender();
+  }, correct ? 650 : 1400);
+}
+
+function esMatchTap(side, k) {
+  if (!esGame || esGame.matched.has(k)) return;
+  if (!esGame.sel) { esGame.sel = { side, k }; esRender(); return; }
+  if (esGame.sel.side === side) { esGame.sel = { side, k }; esRender(); return; }
+  if (esGame.sel.k === k) {
+    esGame.matched.add(k); esGame.sel = null; esBuzz(18);
+    if (esGame.matched.size === esGame.pairs.length) {
+      esGame.done = true;
+      esSaveScore(esGame.unitId + ':match', 100);
+    }
+  } else {
+    esGame.wrong = k; esGame.sel = null;
+    setTimeout(() => { if (esGame) { esGame.wrong = null; esRender(); } }, 600);
+  }
+  esRender();
+}
+
+// ─── rendering ───────────────────────────────────────────────────────────────
+
+function esGameHtml(unit) {
+  const words = esWords(unit).filter(w => w.en && w.ti);
+  if (words.length < 4) return '';
+  const sc = esScores();
+  const best = m => sc[unit.id + ':' + m] != null ? `<span class="es-best">${sc[unit.id + ':' + m]}%</span>` : '';
+
+  if (!esGame || esGame.unitId !== unit.id) {
+    return '<div class="es-practice"><div class="es-practice-h">Practice</div>'
+      + '<div class="es-modes">'
+      + `<button class="es-mode" data-es-game="${unit.id}|enToTi">🇬🇧→ፊደል English to Tigrinya ${best('enToTi')}</button>`
+      + `<button class="es-mode" data-es-game="${unit.id}|tiToEn">ፊደል→🇬🇧 Tigrinya to English ${best('tiToEn')}</button>`
+      + `<button class="es-mode" data-es-game="${unit.id}|listen">🔊 Listen and choose ${best('listen')}</button>`
+      + `<button class="es-mode" data-es-game="${unit.id}|match">🔗 Match the pairs ${best('match')}</button>`
+      + '</div></div>';
+  }
+  return '<div class="es-practice">' + (esGame.mode === 'match' ? esMatchHtml() : esQuizHtml()) + '</div>';
+}
+
+function esQuizHtml() {
+  const g = esGame;
+  if (g.done) {
+    const pct = Math.round(g.right / g.qs.length * 100);
+    return '<div class="es-done">'
+      + `<div class="es-done-emoji">${pct === 100 ? '🌟' : pct >= 60 ? '👏' : '💪'}</div>`
+      + `<div class="es-done-score">${g.right} / ${g.qs.length}</div>`
+      + `<button class="es-mode" data-es-game="${g.unitId}|${g.mode}">Try again</button>`
+      + '<button class="es-mode" data-es-game="x|x">Back to practice</button></div>';
+  }
+  const q = g.qs[g.i];
+  const askTi = q.mode === 'enToTi';
+  const prompt = q.mode === 'listen'
+    ? `<button class="es-listen-big" data-es-say="${esEsc(q.word.en)}">🔊 Tap to hear</button>`
+    : `<div class="${askTi ? 'es-q-en' : 'es-q-ti'}">${esEsc(askTi ? q.word.en : q.word.ti)}</div>`;
+
+  const opts = q.options.map(o => {
+    const label = askTi || q.mode === 'listen' ? o.ti : o.en;
+    let cls = 'es-opt';
+    if (g.picked !== null) {
+      if (o.ti === q.word.ti) cls += ' es-opt-right';
+      else if (o.ti === g.picked) cls += ' es-opt-wrong';
+    }
+    return `<button class="${cls}" data-es-ans="${esEsc(o.ti)}">${esEsc(label)}</button>`;
+  }).join('');
+
+  return `<div class="es-quiz-bar"><span>${g.i + 1} / ${g.qs.length}</span>`
+       + `<span class="es-quiz-score">✓ ${g.right}</span>`
+       + `<button class="es-quit" data-es-game="x|x">✕</button></div>`
+       + `<div class="es-q">${prompt}</div><div class="es-opts">${opts}</div>`;
+}
+
+function esMatchHtml() {
+  const g = esGame;
+  if (g.done) {
+    return '<div class="es-done"><div class="es-done-emoji">🌟</div>'
+         + '<div class="es-done-score">All matched</div>'
+         + `<button class="es-mode" data-es-game="${g.unitId}|match">Again</button>`
+         + '<button class="es-mode" data-es-game="x|x">Back to practice</button></div>';
+  }
+  const col = (items, side) => items.map(it => {
+    let cls = 'es-card';
+    if (g.matched.has(it.k)) cls += ' es-card-done';
+    else if (g.sel && g.sel.side === side && g.sel.k === it.k) cls += ' es-card-sel';
+    else if (g.wrong === it.k) cls += ' es-card-bad';
+    return `<button class="${cls}" data-es-match="${side}|${esEsc(it.k)}">${esEsc(it.label)}</button>`;
+  }).join('');
+  return `<div class="es-quiz-bar"><span>Match ${g.matched.size} / ${g.pairs.length}</span>`
+       + `<button class="es-quit" data-es-game="x|x">✕</button></div>`
+       + `<div class="es-match"><div class="es-col">${col(g.left,'en')}</div>`
+       + `<div class="es-col">${col(g.right,'ti')}</div></div>`;
 }
 
 /* ─── styles ─── */
@@ -1453,6 +1624,45 @@ const ES_CSS = `
 .es-complete { width:100%; margin-top:14px; padding:12px; border-radius:13px; cursor:pointer;
   background:var(--bg); border:1px solid var(--green);
   color:var(--green); font-weight:700; font-size:.9rem; }
+
+/* Practice */
+.es-practice { margin-top:14px; border-top:1px solid var(--border); padding-top:12px; }
+.es-practice-h { font-size:.72rem; font-weight:800; letter-spacing:.8px; text-transform:uppercase;
+  color:var(--text-dim); margin-bottom:8px; }
+.es-modes { display:grid; gap:7px; }
+.es-mode { width:100%; padding:11px 13px; border-radius:12px; cursor:pointer; text-align:left;
+  background:var(--bg); border:1px solid var(--border); color:var(--text);
+  font-size:.86rem; font-weight:600; display:flex; align-items:center; gap:8px; }
+.es-mode:active { border-color:var(--green); }
+.es-best { margin-left:auto; font-size:.72rem; font-weight:800; color:var(--green); }
+.es-quiz-bar { display:flex; align-items:center; gap:10px; font-size:.76rem;
+  color:var(--text-dim); margin-bottom:12px; }
+.es-quiz-score { color:var(--green); font-weight:700; }
+.es-quit { margin-left:auto; background:none; border:0; color:var(--text-dim);
+  font-size:1rem; cursor:pointer; padding:2px 6px; }
+.es-q { background:var(--bg); border:1px solid var(--border); border-radius:16px;
+  padding:22px 14px; text-align:center; margin-bottom:12px; }
+.es-q-en { font-size:1.5rem; font-weight:800; color:var(--text); }
+.es-q-ti { font-size:1.9rem; color:var(--text); font-family:'Noto Sans Ethiopic',sans-serif; }
+.es-listen-big { background:none; border:0; cursor:pointer; font-size:1.1rem;
+  font-weight:700; color:var(--green); padding:10px 16px; }
+.es-opts { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.es-opt { padding:14px 10px; border-radius:13px; cursor:pointer; min-height:56px;
+  background:var(--card); border:1.5px solid var(--border); color:var(--text);
+  font-size:1.05rem; font-family:'Noto Sans Ethiopic',sans-serif; }
+.es-opt-right { border-color:var(--green); background:rgba(74,222,128,.16); }
+.es-opt-wrong { border-color:#ef4444; background:rgba(239,68,68,.14); }
+.es-match { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.es-col { display:grid; gap:7px; }
+.es-card { padding:13px 8px; border-radius:12px; cursor:pointer; min-height:50px;
+  background:var(--card); border:1.5px solid var(--border); color:var(--text);
+  font-size:.95rem; font-family:'Noto Sans Ethiopic',sans-serif; }
+.es-card-sel  { border-color:var(--green); background:rgba(74,222,128,.14); }
+.es-card-done { opacity:.35; pointer-events:none; border-style:dashed; }
+.es-card-bad  { border-color:#ef4444; background:rgba(239,68,68,.14); }
+.es-done { text-align:center; padding:12px 0; display:grid; gap:9px; }
+.es-done-emoji { font-size:2.6rem; }
+.es-done-score { font-size:1.3rem; font-weight:800; color:var(--text); }
 `;
 
 /* ─── mount: builds its own view + nav button, so index.html needs one script tag ─── */
@@ -1496,13 +1706,31 @@ function esMount() {
   /* One delegated listener for the whole view. */
   view.addEventListener('click', e => {
     const head = e.target.closest('[data-es-unit]');
-    if (head) { const id = head.dataset.esUnit; esOpenUnit = (esOpenUnit === id) ? null : id; esRender(); return; }
+    if (head) {
+      const id = head.dataset.esUnit;
+      esOpenUnit = (esOpenUnit === id) ? null : id;
+      esGame = null;                      /* don't leave a game running in a closed unit */
+      esRender();
+      return;
+    }
     const mark = e.target.closest('[data-es-done]');
     if (mark) {
       const id = mark.dataset.esDone;
       if (esProgress[id]) delete esProgress[id]; else esProgress[id] = Date.now();
       esSave(esProgress); esRender(); return;
     }
+    const game = e.target.closest('[data-es-game]');
+    if (game) {
+      const [id, mode] = game.dataset.esGame.split('|');
+      if (id === 'x') { esGame = null; esRender(); } else esStartGame(id, mode);
+      return;
+    }
+    const ans = e.target.closest('[data-es-ans]');
+    if (ans) { esAnswer(ans.dataset.esAns); return; }
+    const mt = e.target.closest('[data-es-match]');
+    if (mt) { const [side, k] = mt.dataset.esMatch.split('|'); esMatchTap(side, k); return; }
+    const say = e.target.closest('[data-es-say]');
+    if (say) { esSpeakEn(say.dataset.esSay); return; }
     const ti = e.target.closest('.es-spk-ti');
     if (ti) { const c = ti.closest('[data-es-ti]'); if (c) esSpeakTi(c.dataset.esTi); return; }
     const card = e.target.closest('[data-es-en]');

@@ -2,7 +2,7 @@
    FIDEL — Service Worker
 ============================================ */
 
-const CACHE_NAME  = 'fidel-v143';
+const CACHE_NAME  = 'fidel-v144';
 const OFFLINE_URL = './index.html';
 
 const PRECACHE = [
@@ -11,6 +11,7 @@ const PRECACHE = [
   './firebase-config.js',
   './english-school.js',
   './manifest.json',
+  './api/master.json',
   './icons/icon-512.png',
   './icons/fidel-logo.svg',
   './api/data/greetings.json',
