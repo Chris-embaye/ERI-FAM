@@ -5437,6 +5437,30 @@ const LESSONS = [
     intro:'Verbs are the engine of every sentence. With these core action words you can express what you do, want, feel, and intend — a huge leap toward real conversation.',
     category:'verbs',
   },
+  {
+    id:'animals', emoji:'🐘', title:'Animals', xp:30,
+    desc:'Farm animals, pets and wild animals',
+    intro:'Eritrea has camels in the lowlands, goats on every hillside and baboons in the highlands. Animals come up in stories, songs and everyday talk \u2014 so these are useful words to know early.',
+    category:'animals',
+  },
+  {
+    id:'emotions', emoji:'😊', title:'Feelings', xp:35,
+    desc:'Saying how you feel',
+    intro:'Being able to say how you feel \u2014 happy, tired, afraid, hungry \u2014 is one of the most useful things in a new language. These words let you tell someone what is going on with you.',
+    category:'emotions',
+  },
+  {
+    id:'transport', emoji:'🚗', title:'Getting There', xp:35,
+    desc:'Buses, cars and ways to travel',
+    intro:'In Asmara people walk, take the bus, or catch a taxi. Knowing these words helps you say how you got somewhere \u2014 and how you plan to get home.',
+    category:'transport',
+  },
+  {
+    id:'jobs', emoji:'👷', title:'Jobs & Work', xp:40,
+    desc:'What people do for a living',
+    intro:'Teacher, farmer, doctor, driver \u2014 when you meet someone new, what they do is often one of the first things you learn about them.',
+    category:'jobs',
+  },
 ];
 
 const LESSON_PHRASES = {
@@ -5671,7 +5695,7 @@ function fmtStudyTime(s) {
 /* ── BADGES ── */
 const BADGES = [
   { id:'first_lesson', icon:'🎓', name:'First Lesson',   desc:'Complete your first lesson',     check: () => getLessonsDone().length >= 1 },
-  { id:'graduate',     icon:'🏫', name:'Graduate',        desc:'Complete all 11 lessons',        check: () => getLessonsDone().length >= LESSONS.length },
+  { id:'graduate',     icon:'🏫', name:'Graduate',        desc:'Complete every lesson',        check: () => getLessonsDone().length >= LESSONS.length },
   { id:'streak_3',     icon:'🔥', name:'On Fire',         desc:'Reach a 3-day streak',           check: () => prog.streak >= 3 },
   { id:'streak_7',     icon:'⚡', name:'Week Warrior',    desc:'Reach a 7-day streak',           check: () => prog.streak >= 7 },
   { id:'xp_100',       icon:'⭐', name:'Century',         desc:'Earn 100 XP',                    check: () => prog.xp >= 100 },
@@ -14894,5 +14918,6 @@ if (_matchGridEl) {
 
 </script>
 <script src="./english-school.js" defer></script>
+  <script src="./fidel-practice.js" defer></script>
 </body>
 </html>
