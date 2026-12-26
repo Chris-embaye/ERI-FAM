@@ -38,8 +38,9 @@ const closeMenu = () => $('menu').classList.add('hidden');
 async function loadFamilyHub() {
   const root = $('family-body');
   put(root, h('div', { class: 'card skeleton' }));
-  const [ppl, events, bdays, aboutMe, mystery] = await Promise.all([api('GET', '/api/people').catch(() => people || []), api('GET', '/api/events').catch(() => []), api('GET', '/api/birthdays').catch(() => []),
-    api('GET', '/api/missing?mine=1').catch(() => ({ notices: [] })), window.mysteryOpenCount ? mysteryOpenCount() : Promise.resolve(0)]);
+  const [ppl, events, bdays, aboutMe, mystery, stories, journeys] = await Promise.all([api('GET', '/api/people').catch(() => people || []), api('GET', '/api/events').catch(() => []), api('GET', '/api/birthdays').catch(() => []),
+    api('GET', '/api/missing?mine=1').catch(() => ({ notices: [] })), window.mysteryOpenCount ? mysteryOpenCount() : Promise.resolve(0),
+    api('GET', '/api/interviews').catch(() => []), api('GET', '/api/journeys').catch(() => [])]);
   const upcoming = events.filter(e => !e.past), gone = ppl.filter(p => p.deathYear), lost = ppl.filter(p => p.status === 'missing'), unknown = ppl.filter(p => p.status === 'unknown');
   const unclaimed = ppl.filter(p => !p.claimed && !p.deathYear && p.status !== 'unknown');
   const soon = bdays.filter(b => b.inDays <= 30);
@@ -50,6 +51,9 @@ async function loadFamilyHub() {
       hubTile({ icon: 'mail', title: 'Invite relatives', desc: unclaimed.length ? `${unclaimed.length} not on Eri-Fam yet` : 'Everyone is on Eri-Fam', badge: unclaimed.length || null, onclick: () => openInviteHub() }),
       hubTile({ icon: 'calendar', title: 'Family events', desc: upcoming.length ? `Next: ${upcoming[0].title}` : 'Plan a reunion or celebration', onclick: () => showView('events') }),
       hubTile({ icon: 'gift', title: 'Birthdays', desc: soon.length ? `${soon.length} in the next 30 days` : 'None coming up', onclick: () => openBirthdays(bdays) })),
+    hubSection('Keeping our story', 'Voices and roads that should not be lost.',
+      hubTile({ icon: 'mic', title: 'Family stories', desc: stories.length ? `${stories.length} ${stories.length === 1 ? 'interview' : 'interviews'} recorded` : 'Record a grandparent’s story', onclick: () => showView('interviews') }),
+      hubTile({ icon: 'globe', title: 'Migration map', desc: journeys.length ? `${journeys.length} ${journeys.length === 1 ? 'journey' : 'journeys'} on the map` : 'Draw where the family came from', onclick: () => showView('map') })),
     hubSection('Together', 'Things that need many hands.',
       hubTile({ icon: 'image', title: 'Who is this?', desc: mystery ? `Old photos to name: ${mystery}` : 'Name the people in old photos', badge: mystery || null, onclick: () => window.openMystery && openMystery() }),
       hubTile({ icon: 'candle', title: 'Remembering', desc: gone.length ? `Loved ones: ${gone.length}` : 'Memorial pages for those we lost', onclick: () => openRemembering(gone) }),

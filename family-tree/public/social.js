@@ -11,6 +11,7 @@ function initSocial() {
   if (window.initV8) initV8();
   if (window.initV9) initV9();
   if (window.initV13) initV13();
+  if (window.initV15) initV15();
   if ('IntersectionObserver' in window) new IntersectionObserver(es => { if (es[0].isIntersecting) $('more-posts').click(); }, { rootMargin: '300px' }).observe($('more-posts'));
   $('m-groups').onclick = () => { $('menu').classList.add('hidden'); showView('groups'); };
   $('m-explore').onclick = () => { $('menu').classList.add('hidden'); showView('explore'); };

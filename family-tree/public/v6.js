@@ -10,6 +10,7 @@ function attachPlaces(input, opts = {}) {
   const pick = r => {
     input.value = opts.fmt === 'name' ? r.name : [r.name, r.country].filter(Boolean).join(', ');
     if (opts.region && r.countryCode === 'ER' && r.region && !opts.region.value) opts.region.value = r.region;
+    if (opts.onPick) opts.onPick(r);
     input.dispatchEvent(new Event('change', { bubbles: true })); close();
   };
   const paint = () => {

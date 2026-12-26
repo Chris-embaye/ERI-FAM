@@ -295,7 +295,7 @@ route('DELETE', '/api/people/:id', async (req, res, { user, params }) => {
   if (p.claimedBy) return send(res, 400, { error: 'This person has an account and cannot be deleted.' });
   // kept for 30 days so it can be undone (files are only deleted when the trash is emptied)
   const undo = ctx.trash ? ctx.trash.snapshotPerson(p) : null;
-  if (!undo) { if (ctx.dropMemories) ctx.dropMemories(p.id); if (p.photo && ctx.removeFile) ctx.removeFile(p.photo); }
+  if (!undo) { if (ctx.dropInterviewsOf) ctx.dropInterviewsOf(p.id); if (ctx.dropMemories) ctx.dropMemories(p.id); if (p.photo && ctx.removeFile) ctx.removeFile(p.photo); }
   db.people = db.people.filter(x => x.id !== p.id);
   db.people.forEach(x => {
     if (x.fatherId === p.id) x.fatherId = null;
@@ -339,6 +339,7 @@ require('./v8')(ctx);
 require('./v9')(ctx);
 require('./v10')(ctx);
 require('./v11')(ctx);
+require('./v15')(ctx);
 require('./v14')(ctx);
 
 // ---------- static files ----------

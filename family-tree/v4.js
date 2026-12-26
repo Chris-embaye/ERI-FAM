@@ -130,9 +130,11 @@ module.exports = function register(ctx) {
         motherOf: db.people.filter(x => x.motherId === p.id).map(x => x.id),
         spouseOf: p.spouseId && db.people.some(x => x.id === p.spouseId && x.spouseId === p.id) ? p.spouseId : null,
         memories: db.memories.filter(m => m.personId === p.id).map(copy),
+        interviews: (db.interviews || []).filter(i => i.personId === p.id).map(copy),
         invites: Object.entries(db.invites).filter(([, v]) => v.personId === p.id).map(([k, v]) => [k, { ...v }]),
       };
       db.memories = db.memories.filter(m => m.personId !== p.id);
+      if (db.interviews) db.interviews = db.interviews.filter(i => i.personId !== p.id);
       return data;
     },
     add(entry) { const e = { id: uid(), ts: Date.now(), ...entry }; db.trash.push(e); return e.id; },
@@ -142,7 +144,7 @@ module.exports = function register(ctx) {
       for (const e of db.trash) (now - e.ts > KEEP_DAYS * DAY ? old : keep).push(e);
       if (!old.length) return 0;
       for (const e of old) {
-        if (e.kind === 'person') { ctx.removeFile(e.data.person.photo); e.data.memories.forEach(m => ctx.removeFile(m.photo)); }
+        if (e.kind === 'person') { ctx.removeFile(e.data.person.photo); e.data.memories.forEach(m => ctx.removeFile(m.photo)); (e.data.interviews || []).forEach(i => i.answers.forEach(a => ctx.removeFile(a.file))); }
         if (e.kind === 'merge') { const K = db.people.find(p => p.id === e.data.keepId); if (e.data.removed.photo && (!K || K.photo !== e.data.removed.photo)) ctx.removeFile(e.data.removed.photo); }
       }
       db.trash = keep; save();
@@ -170,6 +172,7 @@ module.exports = function register(ctx) {
       const sp = d.spouseOf && byId(d.spouseOf);
       if (sp && !sp.spouseId) sp.spouseId = p.id; else p.spouseId = null;
       d.memories.forEach(m => db.memories.push(m));
+      (d.interviews || []).forEach(i => { if (!db.interviews) db.interviews = []; db.interviews.push(i); });
       d.invites.forEach(([t, inv]) => { if (!db.invites[t]) db.invites[t] = inv; });
     } else {
       const K = byId(d.keepId);
@@ -178,10 +181,11 @@ module.exports = function register(ctx) {
       const R = d.removed; personId = R.id;
       db.people.push(R);
       d.refs.forEach(([id, f]) => { const p = byId(id); if (p && p[f] === K.id) p[f] = R.id; });
-      d.filled.forEach(([f, orig]) => { if (K[f] === R[f]) K[f] = orig; });
+      d.filled.forEach(([f, orig]) => { if (f === 'journey' ? JSON.stringify(K[f]) === JSON.stringify(R[f]) : K[f] === R[f]) K[f] = orig; });
       K.notes = d.notes;
       if (d.spouseLinked) { const sp = byId(d.spouseLinked); if (sp && sp.spouseId === K.id) sp.spouseId = null; }
       d.memories.forEach(id => { const m = db.memories.find(x => x.id === id); if (m) m.personId = R.id; });
+      (d.interviews || []).forEach(id => { const i = (db.interviews || []).find(x => x.id === id); if (i) i.personId = R.id; });
       d.invites.forEach(([t, inv]) => { if (!db.invites[t]) db.invites[t] = inv; });
     }
     db.trash.splice(i, 1); save();

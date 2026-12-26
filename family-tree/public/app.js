@@ -654,6 +654,7 @@ function renderPanel() {
   if (adding) $('pf-name').focus();
   if (window.renderMemories) renderMemories(p, adding);
   if (window.renderVouch) renderVouch(p, adding);
+  if (window.renderJourney) renderJourney(p, adding);
   $('invite-code-row').classList.add('hidden');
   positionQuick();
 }

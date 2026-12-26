@@ -114,7 +114,8 @@ module.exports = function register(ctx) {
     const ok = db.uploads.some(u => u.file === f && u.userId === user.id)
       || (dm && (dm.from === user.id || dm.to === user.id) && ctx.canChat(user, dm.from === user.id ? dm.to : dm.from))
       || (gm && (() => { const g = db.groups.find(x => x.id === gm.groupId); return !!g && g.members.includes(user.id) && !ctx.isBlocked(user.id, gm.authorId); })())
-      || (post && ctx.canSeePost(user, post));
+      || (post && ctx.canSeePost(user, post))
+      || (ctx.audioAllowed || []).some(fn => fn(user, f));
     if (!ok) return send(res, 404, { error: 'Not found.' });
     const buf = await files.get(f);
     if (!buf) return send(res, 404, { error: 'Not found.' });

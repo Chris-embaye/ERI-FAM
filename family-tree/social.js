@@ -101,8 +101,8 @@ module.exports = function register(ctx) {
     if (K.spouseId === R.id || R.spouseId === K.id) return { error: 'Spouses cannot be the same person.' };
     if (related(treeId, K.id, R.id)) return { error: 'One is an ancestor of the other, so they cannot be the same person.' };
     // everything we change is written down so the merge can be undone for 30 days
-    const undo = { removed: JSON.parse(JSON.stringify(R)), keepId: K.id, filled: [], notes: K.notes, spouse: K.spouseId || null, refs: [], spouseLinked: null, memories: [], invites: [] };
-    for (const f of ['gender', 'birthYear', 'deathYear', 'birthPlace', 'village', 'region', 'fatherId', 'motherId', 'spouseId', 'photo']) if (!K[f] && R[f]) { undo.filled.push([f, K[f] == null ? null : K[f]]); K[f] = R[f]; }
+    const undo = { removed: JSON.parse(JSON.stringify(R)), keepId: K.id, filled: [], notes: K.notes, spouse: K.spouseId || null, refs: [], spouseLinked: null, memories: [], interviews: [], invites: [] };
+    for (const f of ['gender', 'birthYear', 'deathYear', 'birthPlace', 'village', 'region', 'fatherId', 'motherId', 'spouseId', 'photo', 'journey']) if (!(f === 'journey' ? (K.journey && K.journey.length) : K[f]) && R[f] && !(f === 'journey' && !R.journey.length)) { undo.filled.push([f, K[f] == null ? null : K[f]]); K[f] = R[f]; }
     if (R.notes && R.notes !== K.notes) K.notes = clean([K.notes, R.notes].filter(Boolean).join('\n'), 1000);
     for (const p of treePeople(treeId)) {
       if (p.fatherId === R.id) { p.fatherId = K.id; undo.refs.push([p.id, 'fatherId']); }
@@ -113,6 +113,7 @@ module.exports = function register(ctx) {
     const sp = K.spouseId && db.people.find(p => p.id === K.spouseId);
     if (sp && !sp.spouseId) { sp.spouseId = K.id; undo.spouseLinked = sp.id; }
     db.memories.forEach(m => { if (m.personId === R.id) { m.personId = K.id; undo.memories.push(m.id); } });
+    (db.interviews || []).forEach(i => { if (i.personId === R.id) { i.personId = K.id; undo.interviews.push(i.id); } });
     for (const [t, inv] of Object.entries(db.invites)) {
       if (inv.personId === R.id) { undo.invites.push([t, { ...inv }]); if (K.claimedBy) delete db.invites[t]; else inv.personId = K.id; }
     }

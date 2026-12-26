@@ -848,3 +848,64 @@ html.easy .feed-grid{grid-template-columns:minmax(0,720px)}html.easy .side-right
 #code-input{text-align:center;letter-spacing:.12em;font-weight:600;text-transform:uppercase}
 #code-go{margin-top:8px;width:100%}
 #modal-body input[type=tel]{margin-bottom:8px}
+
+/* v15: family stories, journeys and the migration map */
+.story-intro p{margin:6px 0 0}
+.iv-card{display:flex;gap:12px;align-items:center;width:100%;text-align:start;cursor:pointer;margin-bottom:10px;font:inherit;color:inherit}
+.iv-q{padding:12px 0;border-top:1px solid var(--line)}
+.iv-q:first-of-type{border-top:0}
+.iv-q .qtext{font-weight:600;margin-bottom:8px;line-height:1.5}
+.iv-q.done .qtext{color:var(--pri)}
+.iv-answer{display:flex;flex-direction:column;gap:6px}
+.iv-answer audio{width:100%}
+.iv-answer textarea{width:100%;resize:vertical}
+.qtext.big{font-size:1.2rem;font-weight:600;margin:10px 0;line-height:1.5}
+.tx{white-space:pre-wrap;margin-top:10px;line-height:1.7;max-height:30vh;overflow:auto}
+.back{display:inline-flex;align-items:center;gap:4px;margin-bottom:8px}
+.back svg{transform:rotate(180deg)}
+[dir=rtl] .back svg{transform:none}
+.seg{display:flex;gap:6px;margin:6px 0 12px}
+.seg button{flex:1;padding:9px 10px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--card);color:var(--tx);font-weight:600;cursor:pointer}
+.seg button.on{background:var(--pri);border-color:var(--pri);color:var(--on-pri)}
+.danger-ghost{background:none;border:1px solid var(--line);color:var(--red)}
+.journey{display:flex;flex-direction:column;gap:6px;padding:10px 12px;margin:10px 0;background:var(--soft);border-radius:10px}
+.journey .with-ic svg{color:var(--gold)}
+.stops{margin:2px 0;padding-inline-start:22px}
+.stops li{margin:2px 0}
+.jr-list{display:flex;flex-direction:column;gap:10px;margin:8px 0}
+.jr-row{display:grid;grid-template-columns:26px 1fr auto;gap:8px;align-items:start;padding:10px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--card)}
+.jr-n{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;background:var(--pri);color:var(--on-pri);font-weight:700;font-size:12px;margin-top:6px}
+.jr-f{display:grid;gap:6px;min-width:0}
+.jr-y{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.jr-b{display:flex;flex-direction:column;gap:4px}
+.jr-b button{width:32px;height:32px;padding:0;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--tx);cursor:pointer}
+.jr-b button:disabled{opacity:.35;cursor:default}
+.wmap{position:relative;width:100%;height:100%;background:#dbeafe}
+.wmap-svg{width:100%;height:100%;display:block;touch-action:none;cursor:grab;user-select:none}
+.wmap-svg:active{cursor:grabbing}
+.wm-sea{fill:#dbeafe}
+.wm-land{fill:#eef3ec;stroke:#aebfb3;stroke-width:.18}
+.wm-grid line{stroke:#c3d6ec;stroke-width:.12}
+.wm-line{fill:none;stroke-width:3;vector-effect:non-scaling-stroke;opacity:.85;stroke-linecap:round}
+.wm-pin.tap{cursor:pointer}
+.wm-pin:focus{outline:none}
+.wm-pin:focus circle{stroke-width:4}
+.wm-num{font:700 11px system-ui,sans-serif;pointer-events:none}
+.wm-ctl{position:absolute;top:10px;inset-inline-end:10px;display:flex;flex-direction:column;gap:6px}
+.wm-btn{width:38px;height:38px;padding:0;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--tx);font:700 20px/1 system-ui;cursor:pointer;box-shadow:var(--shadow)}
+.map-card{padding:0;overflow:hidden;height:min(62vh,560px);min-height:300px}
+[data-theme=dark] .wmap,[data-theme=dark] .wm-sea{background:#0f2433;fill:#0f2433}
+[data-theme=dark] .wm-land{fill:#1d3a35;stroke:#2f5750}
+[data-theme=dark] .wm-grid line{stroke:#1a3346}
+.chips .chip .dot,.map-detail .dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--c,var(--pri))}
+.chips .chip:not(.on) .dot{opacity:.35}
+.map-detail{margin-top:10px}
+.map-detail .md-place{font-size:1.1rem;font-weight:600;margin:4px 0}
+#story-print{display:none}
+@media print{
+  body>*:not(#story-print){display:none!important}
+  #story-print{display:block;color:#000;font:14pt/1.6 Georgia,serif;padding:0}
+  #story-print h1{font-size:24pt;margin:0 0 4pt}
+  #story-print section{break-inside:avoid;margin:14pt 0}
+  #story-print h3{font-size:13pt;margin:0 0 4pt}
+}
