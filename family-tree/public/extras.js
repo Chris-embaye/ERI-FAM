@@ -227,7 +227,7 @@ function connectBox(user, defaultKind, st) {
   return h('div', { class: 'acts' }, kind, btn);
 }
 const userLine = u => h('div', { class: 'grow', style: 'display:flex;gap:10px;align-items:center;cursor:pointer', onclick: () => openProfile(u.id) },
-  avatar(u, 44), h('div', {}, h('b', {}, u.name), u.city && h('small', { class: 'with-ic' }, ic('pin'), u.city), u.bio && h('small', {}, u.bio)));
+  avatar(u, 44), h('div', {}, h('b', {}, u.name, window.verifiedMark ? verifiedMark(u) : null), u.city && h('small', { class: 'with-ic' }, ic('pin'), u.city), u.bio && h('small', {}, u.bio)));
 
 async function runSearch() {
   $('d-error').textContent = '';

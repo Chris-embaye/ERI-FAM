@@ -81,6 +81,7 @@ async function openInviteHub() {
     ...(list.length ? list.map(p => h('div', { class: 'mini', style: 'gap:6px;flex-wrap:wrap' }, h('div', { class: 'grow' }, h('b', {}, p.name), sentLine(p)),
       h('button', { type: 'button', class: 'wa ghost-btn sm', onclick: () => remind(p) }, ic('whatsapp'), h('span', {}, waiting.has(p.id) ? 'Remind' : 'WhatsApp')),
       h('button', { type: 'button', class: 'ghost-btn sm', onclick: async () => { const u = await linkFor(p); if (u) { try { await navigator.clipboard.writeText(u); toast('Link copied.'); } catch { toast(u); } } } }, ic('link'), h('span', {}, 'Copy link')),
+      h('button', { type: 'button', class: 'ghost-btn sm', onclick: () => openInviteCode(p) }, ic('chat'), h('span', {}, 'Code / SMS')),
       h('button', { type: 'button', class: 'ghost-btn sm', onclick: async () => { const u = await linkFor(p); if (u && window.showQr) showQr(u, `Invite ${p.name}`); } }, ic('app'), h('span', {}, 'QR code')))) : [h('p', { class: 'muted' }, 'Everyone in your tree who is alive already has an account. Add more relatives in the tree.')]),
     h('div', { class: 'acts' }, h('button', { onclick: closeModal }, 'Close')));
 }

@@ -93,6 +93,7 @@ async function openProfile(userId) {
       r.about.country && h('div', { class: 'with-ic' }, ic('globe'), 'Lives in ' + r.about.country), r.about.languages.length ? h('div', { class: 'muted' }, 'Speaks ' + r.about.languages.join(', ')) : null] : []),
     r.relation !== 'self' && h('div', {}, h('span', { class: 'pill' }, r.relation === 'family' ? 'Family' : r.relation === 'connected' ? 'Connected' : 'Eri-Fam member')),
     r.treePeople ? h('div', { class: 'muted' }, `${r.treePeople} people in the family tree`) : null,
+    r.vouch && (self || r.relation === 'family') && window.vouchBlock ? (self ? h('div', { class: 'vouch' }, h('div', { class: 'with-ic' }, ic('verified'), h('b', {}, r.vouch.verified ? 'You are a verified relative' : `${r.vouch.count} of ${r.vouch.needed} relatives have vouched for you`))) : vouchBlock(u, r.vouch, () => openProfile(u.id))) : null,
     h('div', { class: 'muted' }, h('b', { id: 'follow-count' }, String(r.followers || 0)), ' followers · ', h('b', {}, String(r.followingCount || 0)), ' following'),
     r.mutual.length ? h('div', {}, h('b', { class: 'muted' }, 'You both: '), r.mutual.map(m => m.name).join(' · ')) : null,
     ...r.history.map(x => h('div', { class: 'muted with-ic' }, ic(x.kind === 'school' ? 'school' : 'building'), `${x.name}${x.city ? ', ' + x.city : ''} ${years(x.fromYear, x.toYear)}`)));
@@ -100,7 +101,7 @@ async function openProfile(userId) {
   body.replaceChildren(
     h('div', { class: 'profile-wrap' },
       h('div', { class: 'cover', style: coverStyle }),
-      h('div', { class: 'profile-head' }, avatar(u, 120), h('div', { class: 'grow' }, h('h1', {}, u.name), u.city && h('div', { class: 'muted' }, u.city)), actions)),
+      h('div', { class: 'profile-head' }, avatar(u, 120), h('div', { class: 'grow' }, h('h1', {}, u.name, window.verifiedMark ? verifiedMark(u) : null), u.city && h('div', { class: 'muted' }, u.city)), actions)),
     h('div', { class: 'profile-cols' }, h('div', { class: 'col' }, about), postsBox));
   const posts = await api('GET', `/api/feed?author=${u.id}`).catch(() => []);
   postsBox.replaceChildren(...(posts.length ? posts.map(renderPost) : [h('div', { class: 'card muted' }, t('no_posts'))]));

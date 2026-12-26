@@ -109,6 +109,15 @@ function isAncestor(treeId, maybeAncestorId, personId) {
 const routes = [];
 const route = (method, pattern, handler, auth = true, raw = false) =>
   routes.push({ method, re: new RegExp('^' + pattern.replace(/:(\w+)/g, '(?<$1>[^/]+)') + '$'), handler, auth, raw });
+// Short invite codes: 8 characters, no look-alikes (no 0/O, 1/I/L), shown as XXXX-XXXX. Easy to read over the phone.
+const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+function newInviteCode() {
+  for (;;) {
+    let c = ''; for (const b of crypto.randomBytes(8)) c += CODE_ALPHABET[b % CODE_ALPHABET.length];
+    if (!Object.values(db.invites).some(i => i.code === c)) return c;
+  }
+}
+function normalizeCode(s) { return String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
 function notify(userId, type, text, link) {
   const pref = ctx.notifPref ? ctx.notifPref(userId, type) : { app: true, push: true, email: false }; // Settings → Notifications
   if ((pref.app || pref.push) && ctx.push) ctx.push(userId, { type: 'notify', text, pref });
@@ -148,7 +157,7 @@ route('POST', '/api/signup', async (req, res, { body }) => {
   person.claimedBy = user.id;
   if (invite) {
     const inviter = db.users.find(u => u.id === invite.createdBy);
-    if (inviter) notify(inviter.id, 'joined', `${name} joined your family tree.`);
+    if (inviter) { notify(inviter.id, 'joined', `${name} joined your family tree.`); user.vouches = [{ by: inviter.id, ts: Date.now(), via: 'invite' }]; } // the person who invited them knows them
     delete db.invites[body.invite];
   }
   startSession(req, res, user.id);
@@ -309,14 +318,15 @@ route('POST', '/api/people/:id/invite', async (req, res, { user, params }) => {
     token = crypto.randomBytes(12).toString('hex');
     db.invites[token] = { personId: p.id, createdBy: user.id, ts: Date.now() };
   }
+  if (!db.invites[token].code) db.invites[token].code = newInviteCode();
   if (!user.invitedAt) user.invitedAt = Date.now();
   save();
-  send(res, 200, { token });
+  send(res, 200, { token, code: db.invites[token].code });
 });
 
 // ---------- phases 2-5: merging, discovery, connections, chat, memories, privacy ----------
 const ctx = { route, send, db, save, uid, clean, yearOrNull, findPerson, isAncestor, treePeople, publicPerson, notify,
-  DATA_DIR, parseCookies, hashPw, checkPw, files: store.files, store };
+  DATA_DIR, parseCookies, hashPw, checkPw, files: store.files, store, normalizeCode, limited: (req, key, max, ms) => limited(req, key, max, ms) };
 require('./social')(ctx);
 require('./extra')(ctx);
 require('./more')(ctx);
@@ -329,6 +339,7 @@ require('./v8')(ctx);
 require('./v9')(ctx);
 require('./v10')(ctx);
 require('./v11')(ctx);
+require('./v14')(ctx);
 
 // ---------- static files ----------
 const MIME = { '.webmanifest': 'application/manifest+json', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8' };

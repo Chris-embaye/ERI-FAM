@@ -225,7 +225,7 @@ function renderPost(p, { onRemove } = {}) {
   };
   const head = h('div', { class: 'post-head' });
   const paintHead = () => fill(head,h('span', { style: 'cursor:pointer', onclick: () => openProfile(p.author.id) }, avatar(p.author, 40)),
-    h('div', { class: 'grow' }, h('b', { onclick: () => openProfile(p.author.id) }, p.author.name),
+    h('div', { class: 'grow' }, h('b', { onclick: () => openProfile(p.author.id) }, p.author.name, window.verifiedMark ? verifiedMark(p.author) : null),
       p.group && h('span', { class: 'in-group' }, ' ▸ ', h('button', { type: 'button', class: 'lnk', onclick: () => openGroup(p.group.id) }, p.group.name)),
       h('small', { style: 'display:block', class: 'dots' }, h('span', {}, ago(p.ts)), audText && h('span', {}, audText), p.editedAt && h('span', {}, 'Edited'))),
     !p.mine && h('button', { class: 'ghost-btn', title: 'Report this post', 'aria-label': 'Report this post', onclick: () => reportUser(p.author, p.id) }, ic('flag')),

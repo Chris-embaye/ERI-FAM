@@ -61,7 +61,7 @@ module.exports = function register(ctx) {
   const userById = id => db.users.find(u => u.id === id);
   const isBlocked = (a, b) => db.blocks.some(x => (x.userId === a && x.blockedId === b) || (x.userId === b && x.blockedId === a));
   const pairKey = (a, b) => [a, b].sort().join('|');
-  const publicUser = u => ({ id: u.id, name: u.name, city: ((settingsOf(u).privacy || {}).showCity === false ? '' : settingsOf(u).city), bio: settingsOf(u).bio, avatar: u.avatar ? '/api/avatars/' + u.avatar : null, cover: u.cover ? '/api/avatars/' + u.cover : null });
+  const publicUser = u => ({ id: u.id, name: u.name, city: ((settingsOf(u).privacy || {}).showCity === false ? '' : settingsOf(u).city), bio: settingsOf(u).bio, avatar: u.avatar ? '/api/avatars/' + u.avatar : null, cover: u.cover ? '/api/avatars/' + u.cover : null, relVerified: !!(ctx.relVerified && ctx.relVerified(u)) });
   const needBody = (res, cond, msg) => { if (!cond) { send(res, 400, { error: msg }); return false; } return true; };
 
   // ======================================================================

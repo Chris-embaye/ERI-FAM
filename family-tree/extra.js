@@ -159,7 +159,7 @@ module.exports = function register(ctx) {
     const mutual = relation === 'self' ? [] : theirs.filter(t => mine.some(m => m.kind === t.kind && textSim(m.name, t.name) >= 0.85))
       .map(t => ({ kind: t.kind, name: t.name }));
     send(res, 200, {
-      user: publicUser(u), relation, mutual, about,
+      user: publicUser(u), relation, mutual, about, ...(ctx.vouchInfo ? { vouch: ctx.vouchInfo(user, u) } : {}),
       connection: relation === 'self' ? null : connectionStatus(user.id, u.id),
       canMessage: relation !== 'self' && canChat(user, u.id),
       history: relation === 'none' ? [] : theirs.map(h => ({ kind: h.kind, name: h.name, city: h.city, fromYear: h.fromYear, toYear: h.toYear })),

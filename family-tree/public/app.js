@@ -82,6 +82,7 @@ function renderAuthMode() {
   $('f-password').placeholder = t(m === 'reset' ? 'new_password_ph' : 'password_ph');
   $('f-password').autocomplete = m === 'login' ? 'current-password' : 'new-password';
   $('signup-extra').classList.toggle('hidden', m !== 'signup' || !!inviteToken);
+  $('code-row').classList.toggle('hidden', !(m === 'login' || m === 'signup') || !!inviteToken);
   $('forgot-link').classList.toggle('hidden', m !== 'login');
   $('auth-submit').textContent = { login: t('login'), signup: inviteToken ? 'Join the family tree' : t('create'), forgot: t('send_reset'), reset: t('set_pw') }[m];
   $('auth-toggle').textContent = m === 'login' ? t('new_account') : t('back_login');
@@ -652,6 +653,8 @@ function renderPanel() {
   $('delete-btn').classList.toggle('hidden', p.claimed || adding);
   if (adding) $('pf-name').focus();
   if (window.renderMemories) renderMemories(p, adding);
+  if (window.renderVouch) renderVouch(p, adding);
+  $('invite-code-row').classList.add('hidden');
   positionQuick();
 }
 // "How are we connected?" — pick anyone in the tree and see how they relate to the selected person
@@ -703,8 +706,9 @@ $('delete-btn').onclick = async () => {
 };
 $('invite-btn').onclick = async () => {
   try {
-    const { token } = await api('POST', `/api/people/${selectedId}/invite`);
+    const { token, code } = await api('POST', `/api/people/${selectedId}/invite`);
     me.invited = true;
+    { const row = $('invite-code-row'), pp = people.find(x => x.id === selectedId); if (code && row && window.openInviteCode) { row.replaceChildren(h('div', { class: 'invite-code sm', dir: 'ltr' }, codeShown(code)), h('button', { type: 'button', class: 'ghost-btn', onclick: () => openInviteCode(pp) }, ic('chat'), h('span', {}, 'Send code by SMS'))); row.classList.remove('hidden'); } }
     const link = `${location.origin}/join/${token}`;
     const inp = $('invite-link'); inp.value = link; inp.classList.remove('hidden');
     try { await navigator.clipboard.writeText(link); setBtn($('invite-btn'), 'check', 'Link copied'); } catch { inp.select(); }
