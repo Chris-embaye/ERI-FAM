@@ -216,3 +216,21 @@ One Share window (`public/v13.js`) now offers **Share…** (the phone's own menu
 | Photo (tree album, and post photos you may share) | the **picture file** on phones that allow it, otherwise it is saved to the device | whoever you send it to |
 
 Links look like `/?event=<id>`, `/?group=<id>`, `/?user=<id>`, `/?memorial=<id>`. A link opened before sign-in is remembered for that tab and opens right after sign-in or sign-up. Link previews for these are the generic Eri-Fam card, so no names leak into WhatsApp previews. The Share window has a **Message language** choice (English, العربية, ትግርኛ) that decides the language of the sentence that is sent (preview, WhatsApp, and the phone's share menu all follow it). It starts at the app language and remembers the last choice. Tigrinya dates use the Ge'ez month names and have no weekday. Test: `node test-share.js`; the browser behaviour was checked with Playwright.
+
+## v15: trust and invites
+- **Verified relative:** two relatives in the same tree can vouch for someone; the inviter counts as the first. Two vouches earn a "verified relative" badge. It is a trust signal inside a family, not proof of identity. Limit: 20 vouches a day.
+- **Short invite codes:** every invite also has a code like `K7M2-9QXP` that can be sent by SMS or read out. The sign-in page has "I have an invite code". The app opens the person's own SMS or WhatsApp with a ready message; Eri-Fam itself does not send SMS.
+
+## v16: family stories and the migration map
+- **Family stories:** guided interviews with a bank of questions in English, Arabic and Tigrinya. Record a voice answer per question, type or fix the transcript by hand (there is no automatic speech-to-text), then listen through, print or download the story. Only the family tree sees it; the person telling the story is told and can remove anything.
+- **Migration map:** each person lists the places they lived, with years. Coordinates come from the bundled GeoNames extract in `static-data/coords.json.gz` (town and region first, the country's centre as a marked fallback). The map is an offline world drawing; no map service is called.
+
+## v17: family map and moments
+- **Family map:** each person can choose to show their city (never anything more precise) to their own family. Trips ("I am going to Toronto from … to …") tell relatives who live within 80 km.
+- **Emergency alert:** one tap tells the whole tree. Relatives answer "I am safe", "I can help" or "I will call". Two alerts a day per person; verified email required. These notifications ignore the family-notification setting on purpose.
+- **Announcing a passing:** for relatives who do not have an account. Funeral date, time and place, a pasted live-stream link (https only, opened in a new tab; Eri-Fam hosts no video), and a link to the memorial page for tributes.
+
+## v18: Ask Eri-Fam
+Questions about the family answered from the tree itself, with no AI service: "How am I related to Selam?", "Whose birthday is next?", "Who are my parents?", "Who in my family lives in Sweden?", "Who is the oldest?", "How many people are in my tree?", "Where was Tesfay born?". It works in English, Arabic and Tigrinya, matches names across spellings and scripts, asks "Which one do you mean?" when two people share a name, and respects privacy settings (hidden birthdays, cities people did not share, blocked people). It recognises these question shapes only; anything else gets example questions.
+
+Not built, on purpose: any feature that holds or moves money, a health map, a document vault, automatic transcription and SMS sending (these need outside services).

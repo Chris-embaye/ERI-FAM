@@ -284,6 +284,7 @@ module.exports = function register(ctx) {
     if (as) { const r = bloodLabel(byId, as, b); if (r) return { label: `your spouse's ${r}`, kind: 'inlaw' }; }
     return { label: null, kind: 'none' };
   }
+  ctx.relationship = relationship;
   route('GET', '/api/relationship', async (req, res, { user, query }) => {
     const r = relationship(user.treeId, query.get('a'), query.get('b'));
     if (!r) return send(res, 404, { error: 'Person not found.' });

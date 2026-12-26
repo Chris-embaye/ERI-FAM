@@ -38,19 +38,25 @@ const closeMenu = () => $('menu').classList.add('hidden');
 async function loadFamilyHub() {
   const root = $('family-body');
   put(root, h('div', { class: 'card skeleton' }));
-  const [ppl, events, bdays, aboutMe, mystery, stories, journeys] = await Promise.all([api('GET', '/api/people').catch(() => people || []), api('GET', '/api/events').catch(() => []), api('GET', '/api/birthdays').catch(() => []),
+  const [ppl, events, bdays, aboutMe, mystery, stories, journeys, alerts, anns] = await Promise.all([api('GET', '/api/people').catch(() => people || []), api('GET', '/api/events').catch(() => []), api('GET', '/api/birthdays').catch(() => []),
     api('GET', '/api/missing?mine=1').catch(() => ({ notices: [] })), window.mysteryOpenCount ? mysteryOpenCount() : Promise.resolve(0),
-    api('GET', '/api/interviews').catch(() => []), api('GET', '/api/journeys').catch(() => [])]);
+    api('GET', '/api/interviews').catch(() => []), api('GET', '/api/journeys').catch(() => []), api('GET', '/api/emergency').catch(() => []), api('GET', '/api/announcements').catch(() => [])]);
   const upcoming = events.filter(e => !e.past), gone = ppl.filter(p => p.deathYear), lost = ppl.filter(p => p.status === 'missing'), unknown = ppl.filter(p => p.status === 'unknown');
   const unclaimed = ppl.filter(p => !p.claimed && !p.deathYear && p.status !== 'unknown');
   const soon = bdays.filter(b => b.inDays <= 30);
   put(root,
     h('div', { class: 'page-head' }, h('div', {}, h('h2', {}, 'Family'), h('p', { class: 'muted' }, 'Your tree, your people, and everything that keeps them close.'))),
+    ...alerts.filter(a => !a.resolved || a.mine).slice(0, 3).map(a => alertCard(a, loadFamilyHub)), ...anns.slice(0, 3).map(annCard),
+    h('form', { class: 'card ask-quick', onsubmit: ev => { ev.preventDefault(); const q = ev.currentTarget.elements.q.value; askLast = q; showView('ask'); } }, ic('search'), h('input', { name: 'q', type: 'text', maxlength: 300, autocomplete: 'off', placeholder: 'Ask your family tree… for example: Whose birthday is next?', 'aria-label': 'Ask Eri-Fam' }), h('button', { type: 'submit', class: 'primary' }, 'Ask')),
     hubSection('Your family', null,
       hubTile({ icon: 'tree', title: 'Family tree', desc: ppl.length === 1 ? '1 person' : `${ppl.length} people`, badge: unknown.length || null, onclick: () => showView('tree') }),
       hubTile({ icon: 'mail', title: 'Invite relatives', desc: unclaimed.length ? `${unclaimed.length} not on Eri-Fam yet` : 'Everyone is on Eri-Fam', badge: unclaimed.length || null, onclick: () => openInviteHub() }),
       hubTile({ icon: 'calendar', title: 'Family events', desc: upcoming.length ? `Next: ${upcoming[0].title}` : 'Plan a reunion or celebration', onclick: () => showView('events') }),
       hubTile({ icon: 'gift', title: 'Birthdays', desc: soon.length ? `${soon.length} in the next 30 days` : 'None coming up', onclick: () => openBirthdays(bdays) })),
+    hubSection('Near and far', 'Keep each other close, in good times and hard ones.',
+      hubTile({ icon: 'globe', title: 'Family map', desc: 'Where relatives live, and who is travelling', onclick: () => showView('diaspora') }),
+      hubTile({ icon: 'alert', title: 'Alert my family', desc: 'For a real family emergency', danger: true, onclick: () => openEmergency() }),
+      hubTile({ icon: 'candle', title: 'Announce a passing', desc: 'Funeral details and a live-stream link', onclick: () => openAnnounce() })),
     hubSection('Keeping our story', 'Voices and roads that should not be lost.',
       hubTile({ icon: 'mic', title: 'Family stories', desc: stories.length ? `${stories.length} ${stories.length === 1 ? 'interview' : 'interviews'} recorded` : 'Record a grandparent’s story', onclick: () => showView('interviews') }),
       hubTile({ icon: 'globe', title: 'Migration map', desc: journeys.length ? `${journeys.length} ${journeys.length === 1 ? 'journey' : 'journeys'} on the map` : 'Draw where the family came from', onclick: () => showView('map') })),

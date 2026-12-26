@@ -909,3 +909,35 @@ html.easy .feed-grid{grid-template-columns:minmax(0,720px)}html.easy .side-right
   #story-print section{break-inside:avoid;margin:14pt 0}
   #story-print h3{font-size:13pt;margin:0 0 4pt}
 }
+
+/* v16: family map, alerts and announcements */
+.pf{display:grid;gap:6px;margin:6px 0}
+.check{display:flex;align-items:center;gap:8px;margin:10px 0;cursor:pointer}
+.warn-box{background:#fff4e5;color:#7a3e00;border:1px solid #f0c27a;border-radius:var(--r-sm);padding:10px 12px;margin:8px 0}
+.warn-box p{margin:4px 0 0}
+[data-theme=dark] .warn-box{background:#33250f;color:#f3cf99;border-color:#6b4a14}
+.danger-solid{background:var(--red);border-color:var(--red);color:#fff;display:inline-flex;align-items:center;gap:6px}
+.alert-card{border-inline-start:5px solid var(--red);margin-bottom:12px}
+.ann-card{margin-bottom:12px}
+.alert-card.resolved{border-inline-start-color:var(--green);opacity:.85}
+.alert-card .ac-text{margin:6px 0;font-size:1.05rem;line-height:1.5}
+.ann-card{display:flex;gap:12px;align-items:center;width:100%;text-align:start;cursor:pointer;font:inherit;color:inherit;border-inline-start:5px solid var(--navy)}
+.ann-head{display:flex;gap:12px;align-items:center;margin:8px 0}
+.hub-tile.danger .ic{background:#fde8e6;color:var(--red)}
+.ghost-btn.sm.on{background:var(--soft);border-color:var(--pri);color:var(--pri)}
+.ann-head+.card{margin-top:12px}
+.ann-head~a.btn-like{display:inline-flex;gap:8px;align-items:center;margin:12px 0}
+#modal-body .ann-head~.acts{margin-top:14px;gap:8px}
+
+/* v17: Ask Eri-Fam */
+.ask-quick{display:flex;gap:10px;align-items:center;padding:10px 12px;margin-bottom:12px}
+.ask-quick input{flex:1;border:0;background:transparent;font:inherit;min-width:0}
+.ask-quick input:focus{outline:none}
+.ask-input{display:flex;gap:8px}
+.ask-input input{flex:1;min-width:0}
+.ask-input .primary{display:inline-flex;gap:6px;align-items:center}
+.ask-box .chips{margin-top:12px}
+.ask-answer{margin-top:12px}
+.ask-line{margin:6px 0;font-size:1.05rem;line-height:1.5}
+.ask-row{display:flex;gap:8px;align-items:baseline;padding:8px 0;border-bottom:1px solid var(--line);width:100%;text-align:start}
+.ask-row:last-child{border-bottom:0}
