@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Eri-Fam — Construction Map</title>
+<style>
+  :root{--bg:#0f1720;--card:#18232f;--line:#2b3a4a;--tx:#e8eef5;--mut:#93a4b6;--a:#4fd1a5;--b:#6aa8ff;--c:#ffb454;--d:#ff7a90}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--tx);line-height:1.5}
+  header{padding:48px 24px 24px;text-align:center}
+  h1{margin:0;font-size:2rem}
+  header p{color:var(--mut);max-width:640px;margin:8px auto 0}
+  main{max-width:1000px;margin:0 auto;padding:0 20px 64px}
+  h2{margin:48px 0 16px;font-size:1.3rem;border-left:4px solid var(--a);padding-left:12px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px}
+  .grid{display:grid;gap:14px}
+  .g2{grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
+  .g3{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+  .layers{display:flex;flex-direction:column;gap:10px}
+  .layer{border-radius:12px;padding:18px 22px;color:#0b1118;font-weight:600}
+  .layer small{display:block;font-weight:400;opacity:.8}
+  .l3{background:var(--c)}.l2{background:var(--b)}.l1{background:var(--a)}
+  .arch{display:flex;flex-direction:column;align-items:center;gap:6px}
+  .arch .row{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;width:100%}
+  .node{background:var(--card);border:2px solid var(--b);border-radius:10px;padding:10px 14px;font-size:.9rem;text-align:center;min-width:150px}
+  .node.db{border-color:var(--a)}.node.top{border-color:var(--c)}
+  .arrow{color:var(--mut);font-size:1.4rem}
+  .tag{display:inline-block;font-size:.75rem;padding:2px 8px;border-radius:99px;background:#223244;color:var(--mut);margin:2px 2px 0 0}
+  /* family tree */
+  .tree{overflow-x:auto}
+  svg text{fill:var(--tx);font-size:12px;text-anchor:middle}
+  svg .you rect{fill:var(--a)} svg .you text{fill:#0b1118;font-weight:700}
+  svg .fam rect{fill:#223244;stroke:var(--b)}
+  svg .fr rect{fill:#223244;stroke:var(--c)}
+  svg .nb rect{fill:#223244;stroke:var(--d)}
+  svg line{stroke:var(--mut);stroke-width:1.5}
+  svg line.dash{stroke-dasharray:5 4;stroke:var(--c)}
+  svg line.dash2{stroke-dasharray:5 4;stroke:var(--d)}
+  .legend span{margin-right:16px;font-size:.85rem;color:var(--mut)}
+  .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+  /* timeline */
+  .phase{display:grid;grid-template-columns:110px 1fr;gap:14px;margin-bottom:12px}
+  .wk{background:#223244;border-radius:10px;padding:10px;text-align:center;font-weight:700}
+  .wk small{display:block;color:var(--mut);font-weight:400}
+  .phase h3{margin:0 0 4px;font-size:1rem}
+  .phase p{margin:0;color:var(--mut);font-size:.9rem}
+  .bar{height:8px;border-radius:4px;background:#223244;margin-top:8px;overflow:hidden}
+  .bar i{display:block;height:100%}
+  ul{margin:6px 0 0;padding-left:18px;color:var(--mut)}
+  .flow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .flow .node{min-width:0}
+  table{width:100%;border-collapse:collapse;font-size:.9rem}
+  td,th{padding:10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+  th{color:var(--mut);font-weight:600}
+  .risk{border-left:4px solid var(--d)}
+  footer{text-align:center;color:var(--mut);padding:24px}
+</style>
+</head>
+<body>
+<header>
+  <h1>🌳 Eri-Fam — Construction Map</h1>
+  <p>A family tree app where people find relatives, childhood friends and old neighbors.</p>
+</header>
+<main>
+
+<h2>1. The three layers</h2>
+<div class="layers">
+  <div class="layer l3">Layer 3 — Discovery<small>Find childhood friends &amp; neighbors by school, place and years</small></div>
+  <div class="layer l2">Layer 2 — Connections<small>Invites, requests, messaging, notifications</small></div>
+  <div class="layer l1">Layer 1 — Family Tree<small>People, relationships, photos, stories</small></div>
+</div>
+
+<h2>2. How the tree connects people</h2>
+<div class="card tree">
+<svg viewBox="0 0 820 330" width="100%" role="img" aria-label="Example family tree with friend and neighbor links">
+  <!-- lines -->
+  <line x1="300" y1="70" x2="300" y2="110"/><line x1="520" y1="70" x2="520" y2="110"/>
+  <line x1="190" y1="140" x2="190" y2="150"/>
+  <line x1="300" y1="140" x2="410" y2="175"/>
+  <line x1="520" y1="140" x2="410" y2="175"/>
+  <line x1="410" y1="175" x2="410" y2="205"/>
+  <line x1="300" y1="140" x2="190" y2="205"/>
+  <line x1="410" y1="260" x2="410" y2="260"/>
+  <line class="dash" x1="475" y1="240" x2="640" y2="240"/>
+  <line class="dash2" x1="345" y1="240" x2="170" y2="290"/>
+  <!-- grandparents -->
+  <g class="fam"><rect x="230" y="30" width="140" height="40" rx="8"/><text x="300" y="55">Grandparents</text></g>
+  <g class="fam"><rect x="450" y="30" width="140" height="40" rx="8"/><text x="520" y="55">Grandparents</text></g>
+  <!-- parents -->
+  <g class="fam"><rect x="230" y="100" width="140" height="40" rx="8"/><text x="300" y="125">Father</text></g>
+  <g class="fam"><rect x="450" y="100" width="140" height="40" rx="8"/><text x="520" y="125">Mother</text></g>
+  <g class="fam"><rect x="40" y="165" width="140" height="40" rx="8"/><text x="110" y="190">Uncle (unclaimed)</text></g>
+  <line x1="300" y1="140" x2="110" y2="165"/>
+  <!-- you -->
+  <g class="you"><rect x="340" y="205" width="140" height="44" rx="8"/><text x="410" y="232">YOU</text></g>
+  <g class="fam"><rect x="150" y="205" width="140" height="40" rx="8"/><text x="220" y="230">Sibling</text></g>
+  <line x1="340" y1="227" x2="290" y2="227"/>
+  <!-- friend -->
+  <g class="fr"><rect x="640" y="215" width="150" height="50" rx="8"/><text x="715" y="236">Childhood friend</text><text x="715" y="253" style="font-size:10px;fill:#93a4b6">same school · 1992–98</text></g>
+  <!-- neighbor -->
+  <g class="nb"><rect x="30" y="270" width="150" height="50" rx="8"/><text x="105" y="291">Old neighbor</text><text x="105" y="308" style="font-size:10px;fill:#93a4b6">same street · 1990–2000</text></g>
+</svg>
+<div class="legend">
+  <span><i class="dot" style="background:var(--b)"></i>Family (solid lines)</span>
+  <span><i class="dot" style="background:var(--c)"></i>Friend (matched by school + years)</span>
+  <span><i class="dot" style="background:var(--d)"></i>Neighbor (matched by area + years)</span>
+</div>
+</div>
+
+<h2>3. System architecture</h2>
+<div class="card arch">
+  <div class="node top">📱 Mobile app &amp; 🌐 Web app<br><small>React Native / Next.js</small></div>
+  <div class="arrow">↓</div>
+  <div class="node">API server<br><small>Node (NestJS) or Python (FastAPI)</small></div>
+  <div class="arrow">↓</div>
+  <div class="row">
+    <div class="node">🔐 Auth</div>
+    <div class="node">🌳 Tree service</div>
+    <div class="node">🧩 Match service</div>
+    <div class="node">🔎 Discovery</div>
+    <div class="node">💬 Messaging</div>
+    <div class="node">🛡️ Privacy</div>
+  </div>
+  <div class="arrow">↓</div>
+  <div class="row">
+    <div class="node db">PostgreSQL<br><small>users, places, schools</small></div>
+    <div class="node db">Graph relations<br><small>Neo4j or recursive SQL</small></div>
+    <div class="node db">Search<br><small>fuzzy name matching</small></div>
+    <div class="node db">File storage<br><small>photos &amp; documents</small></div>
+  </div>
+</div>
+
+<h2>4. Core data model</h2>
+<div class="grid g2">
+  <div class="card">
+    <b>Tables</b>
+    <ul>
+      <li><b>Person</b> — name, birth year, photo, living/deceased</li>
+      <li><b>Relationship</b> — parent, child, spouse, sibling</li>
+      <li><b>Connection</b> — friend, neighbor, classmate</li>
+      <li><b>Place</b> — city/neighborhood + years lived</li>
+      <li><b>School</b> — name + years attended</li>
+      <li><b>Memory</b> — photos and stories tagged to people</li>
+      <li><b>User</b> — real account that <i>claims</i> a Person</li>
+    </ul>
+  </div>
+  <div class="card">
+    <b>Key idea: claim &amp; merge</b>
+    <div class="flow" style="margin-top:10px">
+      <span class="node">You add "Uncle Tesfay"</span>→
+      <span class="node">Node exists, unclaimed</span>→
+      <span class="node">He signs up</span>→
+      <span class="node">Claims node</span>→
+      <span class="node db">Trees merge</span>
+    </div>
+  </div>
+</div>
+
+<h2>5. How people find each other</h2>
+<div class="grid g3">
+  <div class="card"><b style="color:var(--b)">👨‍👩‍👧 Family</b>
+    <ul><li>Invite link / phone / email</li><li>Tree matching: names, birth year, parents</li></ul></div>
+  <div class="card"><b style="color:var(--c)">🎒 Childhood friends</b>
+    <ul><li>School + years attended</li><li>Hometown + years</li><li>Shared photo tags</li></ul></div>
+  <div class="card"><b style="color:var(--d)">🏘️ Neighbors</b>
+    <ul><li>Neighborhood / street + years</li><li>Never show exact addresses</li></ul></div>
+</div>
+<div class="card" style="margin-top:14px">
+  <b>Matching pipeline</b>
+  <div class="flow" style="margin-top:10px">
+    <span class="node">Search query</span>→
+    <span class="node">Fuzzy name match</span>→
+    <span class="node">Score: year, place, school, shared relatives</span>→
+    <span class="node">"Is this who you mean?"</span>→
+    <span class="node db">Request sent</span>
+  </div>
+  <p style="color:var(--mut);margin:10px 0 0;font-size:.9rem">Never auto-connect — a human always confirms.</p>
+</div>
+
+<h2>6. Screens</h2>
+<div class="grid g3">
+  <div class="card"><b>1 · Onboarding</b><ul><li>Add yourself, parents, grandparents</li></ul></div>
+  <div class="card"><b>2 · Tree view</b><ul><li>Zoom, drag, tap a person</li></ul></div>
+  <div class="card"><b>3 · Discover</b><ul><li>"Asmara, 1990–98" or "School X"</li></ul></div>
+  <div class="card"><b>4 · Requests</b><ul><li>Connect, invite, message</li></ul></div>
+  <div class="card"><b>5 · Memories</b><ul><li>Photos and stories</li></ul></div>
+  <div class="card"><b>6 · Privacy</b><ul><li>Who sees what, opt out, block</li></ul></div>
+</div>
+
+<h2>7. Build phases</h2>
+<div class="phase"><div class="wk">Week 1<small>Phase 0</small></div><div><h3>Plan</h3><p>Wireframes, data model, privacy rules.</p><div class="bar"><i style="width:6%;background:var(--mut)"></i></div></div></div>
+<div class="phase"><div class="wk">Wk 2–5<small>Phase 1</small></div><div><h3>MVP tree</h3><p>Sign up, add people, draw the tree, invite by link.</p><div class="bar"><i style="width:25%;background:var(--a)"></i></div></div></div>
+<div class="phase"><div class="wk">Wk 6–8<small>Phase 2</small></div><div><h3>Claim &amp; merge</h3><p>Relatives join, claim nodes, duplicate detection.</p><div class="bar"><i style="width:45%;background:var(--b)"></i></div></div></div>
+<div class="phase"><div class="wk">Wk 9–12<small>Phase 3</small></div><div><h3>Discovery</h3><p>School/place/year search, requests, chat.</p><div class="bar"><i style="width:70%;background:var(--c)"></i></div></div></div>
+<div class="phase"><div class="wk">Wk 13–16<small>Phase 4</small></div><div><h3>Polish</h3><p>Photos, stories, notifications, mobile apps, beta test.</p><div class="bar"><i style="width:90%;background:var(--d)"></i></div></div></div>
+<div class="phase"><div class="wk">Wk 17+<small>Phase 5</small></div><div><h3>Launch</h3><p>App stores, growth, moderation.</p><div class="bar"><i style="width:100%;background:var(--a)"></i></div></div></div>
+
+<h2>8. Risks to design for early</h2>
+<div class="grid g2">
+  <div class="card risk"><b>Privacy</b><br><span style="color:var(--mut)">Show only city/neighborhood. Let people hide or opt out.</span></div>
+  <div class="card risk"><b>Safety</b><br><span style="color:var(--mut)">Verified accounts, block/report, strict rules for minors and living people.</span></div>
+  <div class="card risk"><b>Duplicate people</b><br><span style="color:var(--mut)">Merging two trees needs a careful review flow.</span></div>
+  <div class="card risk"><b>Cold start</b><br><span style="color:var(--mut)">Empty until families invite each other — make invites effortless.</span></div>
+</div>
+
+<h2>9. Starter stack</h2>
+<div class="card">
+  <span class="tag">Next.js</span><span class="tag">React Native</span><span class="tag">Supabase (Postgres, auth, storage)</span>
+  <span class="tag">family-chart / D3</span><span class="tag">Postgres trigram search</span><span class="tag">Push notifications</span>
+</div>
+
+</main>
+<footer>Next step: build Phase 1 — sign-up, add-person, visual tree.</footer>
+</body>
+</html>
