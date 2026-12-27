@@ -51,7 +51,7 @@ Light/dark theme, top bar with search, **Home feed** (posts with photos, family 
 | `SMTP_URL` | — | send email through any SMTP provider: `smtps://user:pass@smtp.example.com:465` or `smtp://user:pass@host:587` (STARTTLS is required before credentials are sent). URL-encode special characters in the password |
 | `MAIL_FROM` | `Eri-Fam <no-reply@localhost>` | the From address used with `SMTP_URL` (must be allowed by your provider) |
 | `MAIL_WEBHOOK_URL` | — | alternative to SMTP: outgoing emails are POSTed as JSON `{to, subject, text}` (used only if `SMTP_URL` is not set) |
-| `DATABASE_URL` | — | use PostgreSQL instead of files, e.g. `postgres://user:pass@host:5432/db` (Supabase: use the "connection string" from Project Settings → Database). Tables are created automatically; photos are stored in the database too |
+| `DATABASE_URL` | — | use PostgreSQL instead of files, e.g. `postgres://user:pass@host:5432/db` (Supabase: use the **Session pooler** address, port 5432; see DEPLOY.md). Hosted databases are encrypted automatically; `DATABASE_SSL` (`off` or `verify`) and `DATABASE_CA` change that. Tables are created automatically; photos are stored in the database too |
 | `VAPID_SUBJECT` | `mailto:admin@example.com` | contact address sent to push services — set it to a real address of yours |
 | `COOKIE_SECURE` | auto | `1` forces the `Secure` cookie flag (it's also set automatically when `X-Forwarded-Proto: https`) |
 | `BACKUP_DIR` | — | turns on daily automatic backups into this folder |

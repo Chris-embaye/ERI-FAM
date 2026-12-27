@@ -39,6 +39,19 @@ npm run check       # lists what your host still needs
 
 **Database.** With `DATABASE_URL` set, the app stores everything in Postgres. Photos and voice notes are still files in `DATA_DIR`, so keep the disk or volume attached. If you start with the file store and switch later, run `DATABASE_URL=... node migrate-to-pg.js` once, with the app stopped, to move the data.
 
+## 2b. Supabase (the database)
+
+1. Create a project at supabase.com (pick the region closest to most of your families). Save the **database password** it asks for; Supabase cannot show it again.
+2. Click **Connect** at the top of the project page, choose **Session pooler**, and copy the address. It looks like `postgresql://postgres.abcdefgh:[YOUR-PASSWORD]@aws-0-eu-west-1.pooler.supabase.com:5432/postgres`.
+   - Use the **Session pooler** (port **5432**). Do not use the "Transaction pooler" (port 6543): Eri-Fam keeps one connection open to make sure only one copy runs, and the transaction pooler breaks that (the app prints a warning if it sees 6543).
+   - The "Direct connection" also works, but it needs IPv6, which many hosts do not have. The session pooler works everywhere.
+3. Replace `[YOUR-PASSWORD]` with your password. If the password has symbols such as `@`, `#`, `/` or `%`, change them to `%40`, `%23`, `%2F`, `%25` in the address, or pick a simpler password.
+4. Put the finished address into `DATABASE_URL` on your host. Never paste it into chat or into the code.
+5. Start the app once. It creates its two tables (`eri_state`, `eri_files`) by itself and turns on Row Level Security on both, so Supabase's public web API cannot read them. In Supabase, **Table Editor** should show both tables marked with RLS on. You do not need Supabase's own sign-in, storage or API: the app only uses the database.
+6. Encryption is on automatically for hosted databases. The certificate is not checked by default, because Node does not know Supabase's authority. To check it too, download the CA certificate from Supabase (**Database → Settings → SSL**), set `DATABASE_CA` to its text, and set `DATABASE_SSL=verify`. `DATABASE_SSL=off` switches encryption off.
+7. Backups: the free plan has none you can restore from. Turn on daily backups (paid plan) before real families join.
+8. Photos, voice notes and videos are stored in the same database (the `eri_files` table), so the database size grows with them. The free plan's 500 MB fills quickly. Plan on a paid plan once families start posting.
+
 ## 3. Render
 
 1. Push this repo to GitHub and merge pull request #3 so `main` has the app.

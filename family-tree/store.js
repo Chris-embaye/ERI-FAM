@@ -34,10 +34,31 @@ function createFileStore(dataDir) {
   };
 }
 
+// How to talk to Postgres. Hosted databases (Supabase and others) need an encrypted connection, and their certificate is
+// signed by their own authority, which Node does not know. So by default we encrypt but do not check the certificate.
+// DATABASE_SSL=off turns encryption off, DATABASE_SSL=verify checks the certificate (give the authority in DATABASE_CA).
+// Our choice replaces any ?sslmode= in the address, because the library would otherwise override it.
+function pgConnection(url, env = process.env) {
+  let u;
+  try { u = new URL(url); } catch { return { connectionString: url }; }
+  const mode = String(env.DATABASE_SSL || 'auto').toLowerCase();
+  const local = !u.hostname || u.hostname === 'localhost' || u.hostname === '127.0.0.1' || u.hostname === '::1' || u.hostname === '[::1]' || u.hostname.startsWith('/') || /(^|[?&])host=\//.test(u.search);
+  u.searchParams.delete('sslmode'); u.searchParams.delete('uselibpqcompat');
+  const out = { connectionString: u.toString().replace(/\?$/, '') };
+  const ca = env.DATABASE_CA ? (/BEGIN CERTIFICATE/.test(env.DATABASE_CA) ? env.DATABASE_CA : (() => { try { return fs.readFileSync(env.DATABASE_CA, 'utf8'); } catch { return undefined; } })()) : undefined;
+  if (mode === 'off') out.ssl = false;
+  else if (mode === 'verify') out.ssl = ca ? { ca } : {};
+  else if (!local) out.ssl = ca ? { ca } : { rejectUnauthorized: false };
+  out.warnings = [];
+  if (u.port === '6543') out.warnings.push('The database address uses port 6543 (Supabase "transaction pooler"). Eri-Fam needs a connection that stays open, so use the "session pooler" address on port 5432 instead.');
+  return out;
+}
+
 function createPgStore(url) {
   let Pool;
   try { ({ Pool } = require('pg')); } catch { throw new Error('DATABASE_URL is set but the "pg" package is missing — run: npm install'); }
-  const pool = new Pool({ connectionString: url, max: 5 });
+  const conn = pgConnection(url); (conn.warnings || []).forEach(w => console.warn('⚠️  ' + w)); delete conn.warnings;
+  const pool = new Pool({ ...conn, max: 5 });
   const db = DEFAULTS();
   const last = {};            // key -> last JSON written
   let timer = null, chain = Promise.resolve(), lockClient = null;
@@ -46,6 +67,10 @@ function createPgStore(url) {
   async function init() {
     await pool.query(`create table if not exists eri_state (key text primary key, value jsonb not null, updated_at timestamptz not null default now())`);
     await pool.query(`create table if not exists eri_files (name text primary key, data bytea not null, created_at timestamptz not null default now())`);
+    // Supabase can publish tables in the public schema through its web API. Row Level Security with no rules shuts that door:
+    // only this app's own database login can read or write these tables.
+    await pool.query('alter table eri_state enable row level security');
+    await pool.query('alter table eri_files enable row level security');
     lockClient = await pool.connect();
     const { rows } = await lockClient.query('select pg_try_advisory_lock($1) as ok', [LOCK_ID]);
     if (!rows[0].ok) throw new Error('Another Eri-Fam instance is already using this database (run only one instance).');
@@ -79,4 +104,4 @@ function createPgStore(url) {
 }
 
 function createStore({ dataDir, databaseUrl }) { return databaseUrl ? createPgStore(databaseUrl) : createFileStore(dataDir); }
-module.exports = { createStore, createFileStore, createPgStore, DEFAULTS };
+module.exports = { createStore, createFileStore, createPgStore, pgConnection, DEFAULTS };
