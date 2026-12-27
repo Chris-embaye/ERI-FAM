@@ -11,7 +11,7 @@ const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const PUBLIC = path.join(__dirname, 'public');
 
 // ---------- storage (file or Postgres — see store.js) ----------
-const store = require('./store').createStore({ dataDir: DATA_DIR, databaseUrl: process.env.DATABASE_URL });
+const store = require('./store').createStore({ dataDir: DATA_DIR, databaseUrl: process.env.DATABASE_URL, s3: require('./s3').s3Config() });
 const db = store.db;
 const save = () => store.save();
 const ready = store.ready;
@@ -412,7 +412,7 @@ const server = http.createServer(async (req, res) => {
 process.on('unhandledRejection', e => console.error('unhandled error:', e && e.message));
 if (require.main === module) {
   ready.then(() => {
-    server.listen(PORT, () => console.log(`Eri-Fam family tree running at http://localhost:${PORT} (storage: ${store.kind === 'pg' ? 'PostgreSQL' : 'files in ' + DATA_DIR})`));
+    server.listen(PORT, () => console.log(`Eri-Fam family tree running at http://localhost:${PORT} (data: ${store.kind === 'pg' ? 'PostgreSQL' : 'files in ' + DATA_DIR}; photos and videos: ${store.filesKind === 's3' ? 'bucket ' + process.env.S3_BUCKET : store.kind === 'pg' ? 'PostgreSQL' : 'files in ' + DATA_DIR})`));
     ctx.startTimers && ctx.startTimers();
     if (process.env.BACKUP_DIR) {
       if (store.kind === 'file') require('./backup').schedule({ dataDir: DATA_DIR, backupDir: process.env.BACKUP_DIR, keep: Number(process.env.BACKUP_KEEP) || 14, flush: () => save() });

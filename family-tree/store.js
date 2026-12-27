@@ -30,6 +30,7 @@ function createFileStore(dataDir) {
       async put(name, buf) { fs.writeFileSync(safe(name), buf); },
       async get(name) { try { return fs.readFileSync(safe(name)); } catch { return null; } },
       async del(name) { try { fs.rmSync(safe(name), { force: true }); } catch { /* ignore */ } },
+      async list() { return fs.readdirSync(uploads).filter(n => /^[\w.-]+$/.test(n)); },
     },
   };
 }
@@ -99,9 +100,18 @@ function createPgStore(url) {
       async put(name, buf) { await pool.query(`insert into eri_files(name, data) values ($1, $2) on conflict (name) do update set data = excluded.data`, [name, buf]); },
       async get(name) { const r = await pool.query('select data from eri_files where name = $1', [name]); return r.rows[0] ? r.rows[0].data : null; },
       async del(name) { await pool.query('delete from eri_files where name = $1', [name]).catch(() => {}); },
+      async list() { return (await pool.query('select name from eri_files order by name')).rows.map(r => r.name); },
     },
   };
 }
 
-function createStore({ dataDir, databaseUrl }) { return databaseUrl ? createPgStore(databaseUrl) : createFileStore(dataDir); }
+// Photos, voice notes and videos can live in an S3-compatible bucket (Cloudflare R2 …) instead of the database or the disk.
+function createStore({ dataDir, databaseUrl, s3 }) {
+  const store = databaseUrl ? createPgStore(databaseUrl) : createFileStore(dataDir);
+  if (!s3) return store;
+  const { createS3Files } = require('./s3');
+  const files = createS3Files(s3);
+  return { ...store, files, filesKind: 's3', ready: Promise.resolve(store.ready).then(() => files.check()),
+    save: (...a) => store.save(...a), flush: (...a) => store.flush(...a), close: (...a) => store.close(...a) };
+}
 module.exports = { createStore, createFileStore, createPgStore, pgConnection, DEFAULTS };

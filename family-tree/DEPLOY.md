@@ -52,6 +52,28 @@ npm run check       # lists what your host still needs
 7. Backups: the free plan has none you can restore from. Turn on daily backups (paid plan) before real families join.
 8. Photos, voice notes and videos are stored in the same database (the `eri_files` table), so the database size grows with them. The free plan's 500 MB fills quickly. Plan on a paid plan once families start posting.
 
+## 2c. Photo and video storage (Cloudflare R2, optional but recommended)
+
+Without this, photos, voice notes and videos are stored in the database (or on the host's disk). That works for a few hundred people, but it makes the database big and costly. Move them to a bucket and your bill stops growing with every upload. Cloudflare R2 charges roughly $0.015 per GB a month and nothing for downloads.
+
+1. In Cloudflare, open **R2 Object Storage** and create a bucket (any name, for example `eri-fam-files`). Leave it **private**. Never turn on public access: the app checks who may see each file.
+2. Open **Manage API tokens → Create API token**, give it **Object Read & Write** for that one bucket, and copy the **Access Key ID** and **Secret Access Key** (shown once). Also copy the **S3 endpoint** shown for your account, like `https://<account-id>.r2.cloudflarestorage.com`.
+3. On your host set these (never in chat or in the code):
+
+| Name | Value |
+|---|---|
+| `S3_ENDPOINT` | the address from step 2 |
+| `S3_BUCKET` | the bucket name |
+| `S3_ACCESS_KEY_ID` | from step 2 |
+| `S3_SECRET_ACCESS_KEY` | from step 2 |
+| `S3_REGION` | `auto` (only change it for Amazon S3: use the real region, such as `eu-west-1`) |
+| `S3_PREFIX` | optional folder inside the bucket |
+
+4. Start the app. On start it writes, reads and deletes a tiny test file. If the key, secret or bucket is wrong, it stops with a clear message instead of losing uploads later. The start-up line says `photos and videos: bucket <name>`.
+5. **Already have files?** Copy them first, with the app stopped, from your own computer: `node migrate-files-to-s3.js` (see the top of that file for the exact settings). It only copies, never deletes, and you can run it again safely. Then start the app with the `S3_` settings. Once you've checked that old photos still show, you can clear the old copies.
+6. Any other S3-compatible service works the same way (Amazon S3, Backblaze B2, MinIO).
+7. **Backups:** the bucket is not part of the database backups. Turn on versioning or keep a periodic copy, because a deleted photo is gone for good.
+
 ## 3. Render
 
 1. Push this repo to GitHub and merge pull request #3 so `main` has the app.
