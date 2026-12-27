@@ -71,7 +71,7 @@ module.exports = function register(ctx) {
   };
   route('GET', '/api/video/:file', async (req, res, { user, params }) => {
     const f = params.file, post = postOfVideo(f), story = !post && storyOfFile(f);
-    const ok = db.uploads.some(u => u.file === f && u.userId === user.id) || (post && ctx.canSeePost(user, post)) || (story && canSeeStory(user, story));
+    const ok = db.uploads.some(u => u.file === f && u.userId === user.id) || (post && ctx.canSeePost(user, post)) || (story && canSeeStory(user, story)) || (ctx.videoAllowed || []).some(fn => fn(user, f));
     if (!ok) return send(res, 404, { error: 'Not found.' });
     const buf = await files.get(f);
     if (!buf) return send(res, 404, { error: 'Not found.' });

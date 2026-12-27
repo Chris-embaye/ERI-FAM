@@ -6,7 +6,7 @@
 (function captureLink() {
   try {
     const q = new URLSearchParams(location.search);
-    for (const k of ['event', 'group', 'user', 'memorial']) {
+    for (const k of ['event', 'group', 'user', 'memorial', 'course']) {
       const v = q.get(k);
       if (v && /^[A-Za-z0-9_-]{1,64}$/.test(v)) { sessionStorage.setItem('pendingLink', JSON.stringify({ k, v })); break; }
     }
@@ -37,6 +37,11 @@ const SHARE_MSG = {
     en: d => `Remembering ${d.name} (${d.born || '?'} – ${d.died}) on Eri-Fam:`,
     ar: d => `نتذكّر ${d.name} (${d.born || '؟'} – ${d.died}) على Eri-Fam:`,
     ti: d => `${d.name} (${d.born || '?'} – ${d.died}) ኣብ Eri-Fam ንዝክሮ:`,
+  },
+  course: {
+    en: d => `Free course on Eri-Fam: “${d.title}”, taught by ${d.teacher}.`,
+    ar: d => `دورة مجانية على Eri-Fam: «${d.title}» يقدّمها ${d.teacher}.`,
+    ti: d => `ናጻ ትምህርቲ ኣብ Eri-Fam: «${d.title}»፣ መምህር ${d.teacher}።`,
   },
   profile: {
     en: d => `Find ${d.name} on Eri-Fam:`,
@@ -95,6 +100,7 @@ function openPendingLink() {
   if (pl.k === 'group') openGroup(pl.v);
   else if (pl.k === 'user') openProfile(pl.v);
   else if (pl.k === 'memorial') openMemorial(pl.v);
+  else if (pl.k === 'course') openCourse(pl.v);
   else if (pl.k === 'event') {
     showView('events');
     let tries = 0;

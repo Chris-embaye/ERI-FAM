@@ -234,3 +234,12 @@ Links look like `/?event=<id>`, `/?group=<id>`, `/?user=<id>`, `/?memorial=<id>`
 Questions about the family answered from the tree itself, with no AI service: "How am I related to Selam?", "Whose birthday is next?", "Who are my parents?", "Who in my family lives in Sweden?", "Who is the oldest?", "How many people are in my tree?", "Where was Tesfay born?". It works in English, Arabic and Tigrinya, matches names across spellings and scripts, asks "Which one do you mean?" when two people share a name, and respects privacy settings (hidden birthdays, cities people did not share, blocked people). It recognises these question shapes only; anything else gets example questions.
 
 Not built, on purpose: any feature that holds or moves money, a health map, a document vault, automatic transcription and SMS sending (these need outside services).
+
+## School (server: `v18.js`, screens: `public/v18.js`)
+Free courses that members teach and learn, inside Eri-Fam (Community → School). No money moves.
+- **Teach:** a course has a title, language, subject, level, an optional cover picture and up to 40 lessons. Each lesson can have text, a video, a voice recording and a photo. A course stays a private draft until it is published (it needs at least one lesson). Up to 15 courses per person.
+- **Learn:** anyone signed in can find, open and join a published course. Joining tracks progress lesson by lesson. A learner can ask questions under a lesson (only people in the course and the teacher see them), and rate the course once one lesson is done. Finishing every lesson gives a printable "course finished" page. It says plainly that it is a personal record, not an accredited certificate.
+- **Safety:** every course has a Report button (it goes to the normal report list, with a link to the course). Administrators can unpublish a course with a reason and put it back later. A teacher cannot republish a course a moderator took down. Blocked people cannot see each other's courses or files.
+- **Privacy and deleting:** deleting a course removes its files, joins, questions and ratings. Deleting an account removes the person's courses, joins, questions and ratings. Leaving a course removes the learner's progress, questions and rating.
+- **Share links:** `/?course=<id>` opens a course after sign-in. Share windows send the message in English, Arabic or Tigrinya.
+- Test: `node test-v18.js`.

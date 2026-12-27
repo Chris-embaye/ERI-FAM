@@ -109,6 +109,8 @@ async function loadCommunityHub() {
       hubTile({ icon: 'pin', title: 'Villages and towns', desc: 'Join people from your hometown', onclick: () => window.openPlaces && openPlaces() }),
       hubTile({ icon: 'users', title: 'Groups', desc: mine ? `Groups you are in: ${mine}` : 'Schools, churches, clubs, neighborhoods', onclick: () => showView('groups') }),
       hubTile({ icon: 'school', title: 'Find people', desc: 'Classmates and old neighbors', onclick: () => showView('discover') })),
+    hubSection('Learn and teach', null,
+      hubTile({ icon: 'school', title: 'School', desc: 'Free courses from your community. Teach what you know.', onclick: () => showView('school') })),
     hubSection('Look around', null,
       hubTile({ icon: 'globe', title: 'Explore', desc: 'Public posts and trending topics', onclick: () => showView('explore') }),
       hubTile({ icon: 'search', title: 'Missing people', desc: 'Look for someone you lost touch with', onclick: () => showView('missing') })),

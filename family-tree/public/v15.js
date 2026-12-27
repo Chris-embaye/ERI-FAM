@@ -4,7 +4,7 @@
 const MAP_COLORS = ['#0f766e', '#b45309', '#7c3aed', '#be123c', '#1d4ed8', '#4d7c0f', '#c2410c', '#0e7490', '#a21caf', '#475569'];
 const mins = s => s < 60 ? `${Math.max(1, Math.round(s))} sec` : `${Math.round(s / 60)} min`;
 const nAnswers = n => `${n} ${n === 1 ? 'answer' : 'answers'}`;
-const T = s => window.trString ? trString(s) : s;   // for text that leaves the screen (print, download)
+const T = s => (window.trString && trString(s)) || s;   // for text that leaves the screen (print, download)
 const dirOf = lang => lang === 'ar' ? 'rtl' : 'ltr';
 
 // ======================================================================
@@ -205,7 +205,7 @@ function downloadStory(iv) {
 function printStory(iv) {
   const root = h('div', { id: 'story-print', 'data-notr': '', dir: 'auto' }, h('h1', {}, T(`The story of ${iv.person.name}`)), h('p', {}, [T(nAnswers(iv.count)), T(mins(iv.seconds)), T('Recorded in Eri-Fam')].join(' · ')),
     ...iv.answers.map(a => h('section', {}, h('h3', {}, a.q), h('p', {}, a.transcript || T('(Not typed out yet. Listen to the recording in Eri-Fam.)')))));
-  document.body.append(root); const done = () => { root.remove(); removeEventListener('afterprint', done); }; addEventListener('afterprint', done); window.print(); setTimeout(done, 60000);
+  document.body.append(root); document.body.classList.add('printing-story'); const done = () => { root.remove(); document.body.classList.remove('printing-story'); removeEventListener('afterprint', done); }; addEventListener('afterprint', done); window.print(); setTimeout(done, 60000);
 }
 
 // ======================================================================

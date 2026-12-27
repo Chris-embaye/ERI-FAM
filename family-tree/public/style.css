@@ -743,7 +743,7 @@ html.easy .feed-grid{grid-template-columns:minmax(0,720px)}html.easy .side-right
 .place-list{display:flex;flex-direction:column;gap:6px;margin:8px 0;max-height:38vh;overflow:auto}
 .place-row{align-items:center;gap:10px}
 .sec-label{display:block;margin-top:10px;font-size:.8rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
-@media print{body.printing-qr #app,body.printing-qr .toast{display:none!important}body.printing-qr #modal{position:static!important;background:none!important;display:block!important}body.printing-qr #modal .acts,body.printing-qr #modal .muted{display:none}}
+@media print{body.printing-qr .toast{display:none!important}body.printing-qr #modal{position:static!important;background:none!important;display:block!important}body.printing-qr #modal .acts,body.printing-qr #modal .muted{display:none}}
 .voice-note{display:flex;align-items:center;gap:8px;max-width:100%}
 .voice-note audio{height:36px;max-width:100%;min-width:0;flex:1}
 .voice-note .i{color:var(--pri);flex:none;margin:0}
@@ -909,7 +909,7 @@ html.easy .feed-grid{grid-template-columns:minmax(0,720px)}html.easy .side-right
 .map-detail .md-place{font-size:1.1rem;font-weight:600;margin:4px 0}
 #story-print{display:none}
 @media print{
-  body>*:not(#story-print){display:none!important}
+  body.printing-story>*:not(#story-print){display:none!important}
   #story-print{display:block;color:#000;font:14pt/1.6 Georgia,serif;padding:0}
   #story-print h1{font-size:24pt;margin:0 0 4pt}
   #story-print section{break-inside:avoid;margin:14pt 0}
@@ -947,3 +947,58 @@ html.easy .feed-grid{grid-template-columns:minmax(0,720px)}html.easy .side-right
 .ask-line{margin:6px 0;font-size:1.05rem;line-height:1.5}
 .ask-row{display:flex;gap:8px;align-items:baseline;padding:8px 0;border-bottom:1px solid var(--line);width:100%;text-align:start}
 .ask-row:last-child{border-bottom:0}
+
+/* v18: School */
+.sc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
+.sc-card{display:flex;flex-direction:column;gap:0;padding:0;overflow:hidden;text-align:start;cursor:pointer;color:var(--tx);font-weight:400}
+.sc-cover{width:100%;aspect-ratio:16/9;object-fit:cover;background:var(--soft);display:block}
+.sc-noimg{display:flex;align-items:center;justify-content:center;color:var(--pri)}
+.sc-noimg .i{width:44px;height:44px}
+.sc-body{display:flex;flex-direction:column;gap:4px;padding:10px 12px 12px}
+.sc-body b{font-size:1.02rem}
+.sc-bar{height:6px;border-radius:99px;background:var(--soft);overflow:hidden;margin:6px 0 2px}
+.sc-bar i{display:block;height:100%;background:var(--pri);border-radius:99px}
+.sc-stars{color:#d9a400;font-weight:600}
+.badge-draft{align-self:flex-start;background:#fff4e5;color:#7a3e00;border-radius:99px;padding:2px 10px;font-size:.8rem;font-weight:600}
+[data-theme=dark] .badge-draft{background:#33250f;color:#f3cf99}
+.sc-filters{display:grid;gap:8px}
+.sc-filters .row{display:flex;gap:8px;flex-wrap:wrap}.sc-filters .row>*{flex:1;min-width:140px}
+.sc-title{display:flex;align-items:center;gap:8px;min-width:0}.sc-title h2{overflow-wrap:anywhere}
+.sc-back{padding:6px 8px}.sc-back .i{transform:rotate(180deg)}[dir=rtl] .sc-back .i{transform:none}
+.sc-banner{width:100%;max-height:260px;object-fit:cover;border-radius:var(--r);margin-bottom:10px;display:block}
+.sc-teacher{display:flex;gap:10px;align-items:center;margin-bottom:6px}
+.sc-sum{white-space:pre-wrap;overflow-wrap:anywhere}
+.sc-more{display:flex;gap:14px;flex-wrap:wrap;margin-top:8px;font-size:.9rem}
+.sc-lesson{width:100%;text-align:start;cursor:pointer;color:var(--tx);font-weight:400}
+.sc-lesson.done .sc-num{background:var(--pri);color:#fff}
+.sc-num{flex:none;width:30px;height:30px;border-radius:50%;background:var(--soft);color:var(--pri);display:inline-flex;align-items:center;justify-content:center;font-weight:700}
+.sc-num .i{width:16px;height:16px;margin:0}
+.sc-kinds{display:flex;gap:6px;align-items:center;color:var(--mut)}.sc-kinds .i{width:16px;height:16px;margin:0}
+.sc-lesson-body{gap:10px}
+.sc-video{width:100%;max-height:70vh;border-radius:var(--r-sm);background:#000}
+.sc-photo{max-width:100%;border-radius:var(--r-sm)}
+.sc-text{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6;font-size:1.05rem}
+.sc-talk.teacher{border-inline-start:3px solid var(--pri)}
+.sc-talk p,.sc-review p{white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0}
+.sc-lesson-edit .ghost-btn{padding:6px 10px}
+.sc-form{gap:8px}.sc-form textarea{min-height:140px}
+.sc-media{display:grid;gap:8px;margin:6px 0}
+.file-btn{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.cert{border:3px double var(--pri);border-radius:var(--r);padding:28px 20px;text-align:center;display:grid;gap:6px}
+.cert h2{margin:6px 0;font-size:1.7rem}.cert h3{margin:0;font-size:1.3rem;color:var(--pri)}.cert p{margin:2px 0}
+#cert-print{display:none}
+@media print{
+  body.printing-cert>*:not(#cert-print){display:none!important}
+  body.printing-cert #cert-print{display:block;color:#000;padding:30mm 15mm}
+  body.printing-cert #cert-print .cert{border:4px double #0b4a40;padding:30mm 12mm;font-family:Georgia,serif}
+}
+#school-body .card{gap:10px}
+#school-body .card>p,#school-body .card>h3,#school-body .card>small{margin:0}
+.sc-talk .lnk,.sc-review .lnk{align-self:flex-start}
+
+/* printing: the page hides everything (body *{visibility:hidden}), so each printable thing must show itself again */
+@media print{
+  body.printing-story #story-print,body.printing-story #story-print *,body.printing-cert #cert-print,body.printing-cert #cert-print *{visibility:visible}
+  body.printing-qr #app>*:not(#modal){display:none!important}
+  body.printing-qr #modal,body.printing-qr #modal *{visibility:visible}
+}

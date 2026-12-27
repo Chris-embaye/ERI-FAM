@@ -23,6 +23,13 @@ The app holds family data, photos of children and lost relatives, and notices ab
 - Threats, harassment, or someone contacting a person who said "I am safe, do not contact me".
 - Fake accounts that copy a real family's names.
 
+## Courses in the School
+
+- A course report arrives in the normal report list. Its reason contains a link to the course. Open the link while signed in as an administrator to read it.
+- Remove at once: copied books or lessons the teacher does not own, advice that could hurt someone (medical, legal or money advice sold as fact), hate, and courses that are really adverts.
+- On the course page choose **Moderator: unpublish** and write a short reason. The teacher gets it as a message and cannot publish again until you choose **allow publishing again**.
+- A teacher or administrator can delete any single question under a lesson. Learners are not told who reported what.
+
 ## Missing-person notices
 
 - The sought person can answer "That is me", "I am safe, please do not contact me" or "This is not me". Never override an "I am safe" answer.
